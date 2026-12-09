@@ -1,0 +1,91 @@
+import { useState } from "react";
+import { ArrowRight, Check, Eye, EyeOff, KeyRound, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
+import { Button } from "./ui/button";
+
+export function LoginPage() {
+  const [showPassword, setShowPassword] = useState(false);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [fac, setFac] = useState("");
+  const [recoverySent, setRecoverySent] = useState(false);
+
+  const useDemoAccess = () => {
+    setEmail("admin@scribelog.church");
+    setPassword("scribelog");
+    setFac("FAC-OD-1074");
+  };
+
+  return (
+    <main className="min-h-[100dvh] bg-[#f2f5f2] p-0 sm:p-4 lg:grid lg:place-items-center lg:p-8">
+      <div className="mx-auto grid min-h-[100dvh] w-full max-w-[1180px] overflow-hidden bg-white shadow-[0_24px_80px_rgba(17,45,35,0.14)] sm:min-h-0 sm:rounded-[28px] sm:border sm:border-white lg:grid-cols-[0.94fr_1.06fr]">
+        <section className="order-2 flex items-center px-5 py-8 sm:px-10 sm:py-12 lg:order-1 lg:px-16 lg:py-16">
+          <div className="mx-auto w-full max-w-[430px]">
+            <div className="mb-8 hidden items-center gap-3 lg:flex">
+              <BrandMark />
+              <div><div className="font-display text-lg font-semibold text-[#173f35]">Scribe Log</div><div className="text-[9px] font-bold uppercase tracking-[0.2em] text-[#8a968f]">Church workspace</div></div>
+            </div>
+
+            <div className="mb-7">
+              <div className="mb-3 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--brand)]"><span className="h-px w-6 bg-[var(--brand)]" /> Secure access</div>
+              <h1 className="font-display text-[30px] font-semibold tracking-[-0.045em] text-[#17271f] sm:text-[36px]">Welcome back.</h1>
+              <p className="mt-2 max-w-sm text-sm leading-6 text-[#738078]">Sign in to manage your church records, people, finances and ministry operations.</p>
+            </div>
+
+            <form onSubmit={(event) => { event.preventDefault(); window.location.assign("/"); }} className="space-y-4">
+              <LoginField label="Email or username" icon={Mail} type="email" value={email} onChange={setEmail} placeholder="admin@church.org" autoComplete="username" />
+              <div className="block">
+                <label htmlFor="login-password" className="mb-1.5 block text-xs font-bold text-[#4f5e56]">Password</label>
+                <span className="relative block"><LockKeyhole className="absolute left-3.5 top-1/2 size-[17px] -translate-y-1/2 text-[#8b9790]" /><input id="login-password" required type={showPassword ? "text" : "password"} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" autoComplete="current-password" className="h-12 w-full rounded-xl border border-[#d8e0da] bg-[#f9faf9] pl-11 pr-11 text-sm outline-none transition placeholder:text-[#a8b0ab] focus:border-[var(--brand)] focus:bg-white focus:ring-4 focus:ring-[var(--brand)]/10" /><button type="button" onClick={() => setShowPassword((current) => !current)} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-[#89958e] hover:bg-[#edf2ee]" aria-label={showPassword ? "Hide password" : "Show password"}>{showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}</button></span>
+              </div>
+              <LoginField label="Field authorisation code" hint="Optional for an existing workspace" icon={KeyRound} value={fac} onChange={setFac} placeholder="FAC-XX-0000" autoComplete="off" />
+
+              <div className="flex items-center justify-between gap-3 py-1">
+                <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[#68766e]"><input type="checkbox" defaultChecked className="size-4 rounded accent-[var(--brand)]" />Keep me signed in</label>
+                <button type="button" onClick={() => setRecoverySent(true)} className="text-xs font-bold text-[var(--brand)] hover:underline">Forgot password?</button>
+              </div>
+              {recoverySent && <div role="status" className="flex items-start gap-2 rounded-xl bg-[var(--brand-soft)] px-3 py-2.5 text-xs leading-5 text-[var(--brand)]"><Check className="mt-0.5 size-4 shrink-0" />Recovery instructions will be sent after your email is verified.</div>}
+
+              <Button type="submit" className="h-12 w-full text-[15px]">Sign in to Scribe Log <ArrowRight className="size-4" /></Button>
+              <button type="button" onClick={useDemoAccess} className="w-full rounded-xl border border-[#d8e0da] bg-white py-3 text-sm font-semibold text-[#4c5b53] transition hover:border-[var(--brand)]/35 hover:bg-[var(--brand-soft)] hover:text-[var(--brand)]">Use demo access</button>
+            </form>
+
+            <div className="mt-8 flex items-center justify-center gap-2 text-[11px] text-[#8b958f]"><ShieldCheck className="size-4 text-[var(--brand)]" />Protected church records · Role-based access</div>
+          </div>
+        </section>
+
+        <aside className="relative order-1 min-h-[230px] overflow-hidden bg-[#173f35] px-6 py-7 text-white sm:min-h-[280px] sm:px-10 lg:order-2 lg:min-h-[720px] lg:px-14 lg:py-14">
+          <div className="absolute -right-24 -top-28 size-[420px] rounded-full border border-white/10" />
+          <div className="absolute -right-8 -top-12 size-[300px] rounded-full border border-white/10" />
+          <div className="absolute bottom-[-180px] left-[-120px] size-[440px] rounded-full bg-[#23654f] opacity-55" />
+          <div className="absolute inset-0 opacity-[0.06] [background-image:radial-gradient(circle_at_center,white_1px,transparent_1px)] [background-size:24px_24px]" />
+
+          <div className="relative z-10 flex items-center gap-3 lg:hidden"><BrandMark inverse /><div><div className="font-display text-lg font-semibold">Scribe Log</div><div className="text-[9px] font-bold uppercase tracking-[0.18em] text-white/45">Church workspace</div></div></div>
+
+          <div className="relative z-10 flex h-full flex-col justify-end lg:justify-between">
+            <div className="hidden lg:block"><BrandSeal /></div>
+            <div className="max-w-[470px] pb-1 lg:pb-6">
+              <div className="mb-4 hidden size-12 place-items-center rounded-2xl bg-white/10 text-[#efca7d] lg:grid"><ShieldCheck className="size-6" /></div>
+              <h2 className="font-display text-2xl font-semibold leading-tight tracking-[-0.035em] sm:text-3xl lg:text-[40px]">One faithful record.<br /><span className="text-[#e5c36f]">Every church unit.</span></h2>
+              <p className="mt-3 max-w-md text-sm leading-6 text-white/62 lg:mt-5 lg:text-[15px] lg:leading-7">Connect fields, areas, districts and assemblies in one secure administration workspace.</p>
+              <div className="mt-6 hidden grid-cols-3 gap-3 lg:grid">
+                {["People", "Finance", "Ministry"].map((label) => <div key={label} className="rounded-xl border border-white/10 bg-white/[0.06] px-3 py-3 text-xs font-semibold text-white/70">{label}</div>)}
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </main>
+  );
+}
+
+function LoginField({ label, hint, icon: Icon, value, onChange, ...props }: Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange"> & { label: string; hint?: string; icon: typeof Mail; value: string; onChange: (value: string) => void }) {
+  return <label className="block"><span className="mb-1.5 flex items-center justify-between gap-2 text-xs font-bold text-[#4f5e56]"><span>{label}</span>{hint && <small className="font-normal text-[#98a29c]">{hint}</small>}</span><span className="relative block"><Icon className="absolute left-3.5 top-1/2 size-[17px] -translate-y-1/2 text-[#8b9790]" /><input required={label !== "Field authorisation code"} value={value} onChange={(event) => onChange(event.target.value)} {...props} className="h-12 w-full rounded-xl border border-[#d8e0da] bg-[#f9faf9] pl-11 pr-3 text-sm outline-none transition placeholder:text-[#a8b0ab] focus:border-[var(--brand)] focus:bg-white focus:ring-4 focus:ring-[var(--brand)]/10" /></span></label>;
+}
+
+function BrandMark({ inverse = false }: { inverse?: boolean }) {
+  return <div className={`relative grid size-10 place-items-center rounded-xl shadow-sm ${inverse ? "bg-white text-[#173f35]" : "bg-[#173f35] text-white"}`}><span className="font-display text-xl font-black italic">S</span><span className="absolute bottom-1.5 right-1.5 size-1.5 rounded-full bg-[#d8aa58]" /></div>;
+}
+
+function BrandSeal() {
+  return <div className="relative grid size-28 place-items-center rounded-full border border-white/15 bg-white/[0.06]"><div className="grid size-20 place-items-center rounded-full border border-[#e3c576]/45 text-center"><span className="font-display text-4xl font-black italic text-white">S</span></div><span className="absolute bottom-0 rounded-full bg-[#d8aa58] px-2.5 py-1 text-[8px] font-black uppercase tracking-[0.16em] text-[#173f35]">Scribe Log</span></div>;
+}

@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronsUpDown, LogOut, Plus, Settings, X } from "lucide-react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { Link } from "@tanstack/react-router";
 import { navigation, workspaces } from "@/lib/data";
 import { cn } from "@/lib/utils";
 import { useAppStore } from "@/store/app-store";
@@ -30,7 +31,7 @@ export function AppSidebar({ open, onClose }: { open: boolean; onClose: () => vo
       </nav>
 
       <div className="border-t border-white/10 p-3">
-        <button className="flex w-full items-center gap-3 rounded-xl p-2 text-left transition hover:bg-white/[0.07]"><span className="grid size-9 place-items-center rounded-full bg-[#e0b864] text-xs font-bold text-[#173f35]">SA</span><span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold">Samuel Iju</span><span className="block truncate text-[10px] text-white/45">Field administrator</span></span><ChevronDown className="size-4 text-white/40" /></button>
+        <div className="flex items-center gap-1 rounded-xl p-1 transition hover:bg-white/[0.07]"><button className="flex min-w-0 flex-1 items-center gap-3 p-1 text-left"><span className="grid size-9 place-items-center rounded-full bg-[#e0b864] text-xs font-bold text-[#173f35]">SA</span><span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold">Samuel Iju</span><span className="block truncate text-[10px] text-white/45">Field administrator</span></span><ChevronDown className="size-4 text-white/40" /></button><Link to="/login" aria-label="Sign out" className="grid size-9 shrink-0 place-items-center rounded-lg text-white/45 transition hover:bg-white/10 hover:text-white"><LogOut className="size-4" /></Link></div>
       </div>
     </aside>
   </>;
