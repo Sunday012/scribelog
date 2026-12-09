@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ArrowRight, Check, Eye, EyeOff, KeyRound, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
 import { Button } from "./ui/button";
+import { ScribeMark } from "./brand-mark";
 
 export function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
@@ -83,9 +84,9 @@ function LoginField({ label, hint, icon: Icon, value, onChange, ...props }: Omit
 }
 
 function BrandMark({ inverse = false }: { inverse?: boolean }) {
-  return <div className={`relative grid size-10 place-items-center rounded-xl shadow-sm ${inverse ? "bg-white text-[#173f35]" : "bg-[#173f35] text-white"}`}><span className="font-display text-xl font-black italic">S</span><span className="absolute bottom-1.5 right-1.5 size-1.5 rounded-full bg-[#d8aa58]" /></div>;
+  return <ScribeMark inverse={inverse} className="size-11 shrink-0" />;
 }
 
 function BrandSeal() {
-  return <div className="relative grid size-28 place-items-center rounded-full border border-white/15 bg-white/[0.06]"><div className="grid size-20 place-items-center rounded-full border border-[#e3c576]/45 text-center"><span className="font-display text-4xl font-black italic text-white">S</span></div><span className="absolute bottom-0 rounded-full bg-[#d8aa58] px-2.5 py-1 text-[8px] font-black uppercase tracking-[0.16em] text-[#173f35]">Scribe Log</span></div>;
+  return <div className="relative grid size-28 place-items-center rounded-full border border-white/15 bg-white/[0.06]"><ScribeMark inverse className="size-20" /><span className="absolute bottom-0 rounded-full bg-[#d8aa58] px-2.5 py-1 text-[8px] font-black uppercase tracking-[0.16em] text-[#173f35]">Scribe Log</span></div>;
 }

@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowRight, BookOpenText, Boxes, CalendarDays, Check, ChevronRight, CircleDollarSign, FileCheck2, Landmark, Menu, Network, ShieldCheck, UsersRound } from "lucide-react";
+import { ScribeMark } from "./brand-mark";
 
 const modules = [
   { number: "01", icon: UsersRound, title: "People", note: "Members, ministers, staff and leadership" },
@@ -17,7 +18,7 @@ export function LandingPage() {
 
       <header className="relative z-30 bg-[#07130f] text-white">
         <div className="mx-auto flex h-[78px] max-w-[1460px] items-center justify-between px-5 sm:px-9 lg:px-12">
-          <Link to="/" aria-label="Scribe Log home" className="flex items-center gap-3"><BrandMark /><div className="text-[17px] font-extrabold tracking-[-0.03em]">Scribe Log</div></Link>
+          <Link to="/" aria-label="Scribe Log home" className="flex items-center gap-3"><ScribeMark inverse className="size-10 shrink-0" /><div className="text-[17px] font-extrabold tracking-[-0.03em]">Scribe Log</div></Link>
           <nav className="hidden items-center gap-10 text-[11px] font-bold uppercase tracking-[0.14em] text-white/58 lg:flex" aria-label="Main navigation"><a href="#system" className="transition hover:text-white">The system</a><a href="#structure" className="transition hover:text-white">Church structure</a><a href="#records" className="transition hover:text-white">Records</a></nav>
           <div className="hidden items-center gap-5 lg:flex"><Link to="/login" className="text-[11px] font-bold uppercase tracking-[0.12em] text-white/70 transition hover:text-white">Sign in</Link><Link to="/login" className="group flex h-11 items-center gap-3 rounded-full bg-[#d6ad58] px-5 text-[11px] font-black uppercase tracking-[0.1em] text-[#173f35] transition hover:bg-[#ebca82]">Open workspace <ArrowRight className="size-4 transition group-hover:translate-x-1" /></Link></div>
           <Link to="/login" aria-label="Open sign in" className="grid size-10 place-items-center rounded-full border border-white/20 lg:hidden"><Menu className="size-5" /></Link>
@@ -88,7 +89,7 @@ export function LandingPage() {
         <section className="overflow-hidden bg-[#eef2ea]"><div className="mx-auto grid max-w-[1460px] lg:grid-cols-2"><div className="relative min-h-[520px] overflow-hidden bg-[#1d604b] p-7 text-white sm:p-12 lg:min-h-[680px] lg:p-16"><div className="absolute -right-40 -top-40 size-[520px] rounded-full border-[72px] border-white/[0.05]" /><div className="absolute -bottom-32 -left-24 size-[400px] rounded-full bg-[#0f3d2f] blur-3xl" /><div className="relative"><ShieldCheck className="size-10 text-[#d6ad58]" /><h2 className="mt-8 text-5xl font-black uppercase leading-[0.9] tracking-[-0.06em] sm:text-7xl">Private by role.<br /><span className="text-white/35">Clear by design.</span></h2><p className="mt-6 max-w-md text-[15px] leading-7 text-white/56">Secure sign-in, FAC-linked workspaces, role permissions and visible activity history.</p></div><div className="absolute bottom-8 left-7 right-7 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-white/10 sm:bottom-12 sm:left-12 sm:right-12">{['Secure sign-in','Role permissions','Activity history','Workspace separation'].map(item=><div key={item} className="flex items-center gap-2 bg-[#194f3e] p-4 text-[10px] font-bold uppercase tracking-[0.1em] text-white/70"><Check className="size-3.5 text-[#d6ad58]" />{item}</div>)}</div></div><div className="flex flex-col justify-between p-7 sm:p-12 lg:p-16"><div><div className="text-[10px] font-black uppercase tracking-[0.2em] text-[#26705a]">Ready when ministry moves</div><h2 className="mt-7 text-5xl font-black uppercase leading-[0.88] tracking-[-0.065em] sm:text-7xl">The record goes<br />where you go.</h2><p className="mt-6 max-w-lg text-[15px] leading-7 text-[#65756c]">Install Scribe Log on mobile, tablet or desktop. Continue the work from the office, the field, or the assembly.</p></div><div className="mt-14"><div className="mb-8 flex items-center gap-3 text-xs font-bold text-[#687970]"><CalendarDays className="size-5 text-[#26705a]" />A progressive web app built for everyday use</div><Link to="/login" className="group flex h-15 w-full items-center justify-between rounded-full bg-[#10251c] px-6 text-[11px] font-black uppercase tracking-[0.14em] text-white transition hover:bg-[#26705a] sm:w-[330px]"><span>Open your workspace</span><span className="grid size-9 place-items-center rounded-full bg-[#d6ad58] text-[#10251c]"><ArrowRight className="size-4 transition group-hover:translate-x-1" /></span></Link></div></div></div></section>
       </main>
 
-      <footer className="bg-[#07130f] px-5 py-10 text-white sm:px-9 lg:px-12"><div className="mx-auto flex max-w-[1460px] flex-col gap-8 sm:flex-row sm:items-end sm:justify-between"><div><div className="flex items-center gap-3"><BrandMark /><span className="text-lg font-extrabold">Scribe Log</span></div><p className="mt-5 text-xs text-white/35">One faithful record. Every church unit.</p></div><div className="flex flex-wrap gap-6 text-[10px] font-bold uppercase tracking-[0.13em] text-white/48"><a href="#system">The system</a><a href="#structure">Structure</a><Link to="/login">Sign in</Link><Link to="/dashboard">Demo</Link></div><div className="text-[9px] uppercase tracking-[0.14em] text-white/25">© 2026 Scribe Log</div></div></footer>
+      <footer className="bg-[#07130f] px-5 py-10 text-white sm:px-9 lg:px-12"><div className="mx-auto flex max-w-[1460px] flex-col gap-8 sm:flex-row sm:items-end sm:justify-between"><div><div className="flex items-center gap-3"><ScribeMark inverse className="size-10" /><span className="text-lg font-extrabold">Scribe Log</span></div><p className="mt-5 text-xs text-white/35">One faithful record. Every church unit.</p></div><div className="flex flex-wrap gap-6 text-[10px] font-bold uppercase tracking-[0.13em] text-white/48"><a href="#system">The system</a><a href="#structure">Structure</a><Link to="/login">Sign in</Link><Link to="/dashboard">Demo</Link></div><div className="text-[9px] uppercase tracking-[0.14em] text-white/25">© 2026 Scribe Log</div></div></footer>
     </div>
   );
 }
@@ -131,7 +132,7 @@ function Seal() {
       <div className="absolute inset-4 rounded-full border border-dashed border-white/15" />
       <div className="absolute inset-10 rounded-full border border-white/10" />
       <div className="text-center">
-        <div className="text-[78px] font-black italic leading-none tracking-[-0.13em] text-white">S</div>
+        <ScribeMark inverse className="mx-auto size-24" />
         <div className="mt-3 text-[8px] font-black uppercase tracking-[0.3em] text-[#d6ad58]">Faithfully kept</div>
       </div>
     </div>
@@ -143,7 +144,7 @@ function ProductStage() {
     <div className="relative overflow-hidden rounded-[18px] bg-[#10251c] p-2 shadow-[0_40px_100px_rgba(31,44,36,.3)] sm:rounded-[28px] sm:p-3">
       <div className="overflow-hidden rounded-[12px] bg-[#f7f8f4] sm:rounded-[20px]">
         <div className="flex items-center justify-between bg-[#173f35] px-4 py-3 text-white sm:px-6 sm:py-4">
-          <div className="flex items-center gap-3"><BrandMark /><div><div className="text-xs font-extrabold">Ondo Field</div><div className="text-[8px] uppercase tracking-[0.12em] text-white/40">Command workspace</div></div></div>
+          <div className="flex items-center gap-3"><ScribeMark inverse className="size-10 shrink-0" /><div><div className="text-xs font-extrabold">Ondo Field</div><div className="text-[8px] uppercase tracking-[0.12em] text-white/40">Command workspace</div></div></div>
           <div className="hidden gap-6 text-[9px] font-bold uppercase tracking-[0.12em] text-white/45 sm:flex"><span>Overview</span><span>People</span><span>Finance</span><span>Records</span></div>
           <span className="size-7 rounded-full bg-[#d6ad58]" />
         </div>
@@ -163,5 +164,3 @@ function ProductStage() {
     </div>
   );
 }
-
-function BrandMark() { return <span className="relative grid size-10 shrink-0 place-items-center rounded-full border border-[#d6ad58]/50 bg-[#173f35] text-white"><span className="text-xl font-black italic">S</span><span className="absolute bottom-1 right-1 size-1.5 rounded-full bg-[#d6ad58]" /></span>; }

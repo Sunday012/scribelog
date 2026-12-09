@@ -5,6 +5,7 @@ import { navigation, workspaces } from "@/lib/data";
 import { cn } from "@/lib/utils";
 import { useAppStore } from "@/store/app-store";
 import { Button } from "./ui/button";
+import { ScribeMark } from "./brand-mark";
 
 export function AppSidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { activePage, workspace, setActivePage, setWorkspace } = useAppStore();
@@ -38,5 +39,5 @@ export function AppSidebar({ open, onClose }: { open: boolean; onClose: () => vo
 }
 
 function Logo() {
-  return <><div className="relative grid size-9 place-items-center rounded-xl bg-white text-[#173f35] shadow-sm"><span className="font-display text-lg font-black italic">S</span><span className="absolute bottom-1.5 right-1.5 size-1.5 rounded-full bg-[#d8aa58]" /></div><div><div className="font-display text-[17px] font-semibold tracking-[-0.02em]">Scribe Log</div><div className="text-[9px] font-semibold uppercase tracking-[0.18em] text-white/40">Church workspace</div></div></>;
+  return <><ScribeMark inverse className="size-10 shrink-0" /><div><div className="font-display text-[17px] font-semibold tracking-[-0.02em]">Scribe Log</div><div className="text-[9px] font-semibold uppercase tracking-[0.18em] text-white/40">Church workspace</div></div></>;
 }
