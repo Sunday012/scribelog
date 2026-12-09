@@ -1,6 +1,8 @@
 node_modules/
 dist/
 dev-dist/
+.output/
+.vercel/
 .tanstack/
 .vite/
 

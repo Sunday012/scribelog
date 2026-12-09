@@ -4,6 +4,7 @@ import viteReact from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 import tsConfigPaths from "vite-tsconfig-paths";
+import { nitro } from "nitro/vite";
 
 export default defineConfig({
   plugins: [
@@ -71,6 +72,7 @@ export default defineConfig({
       devOptions: { enabled: true, type: "module" },
     }),
     tanstackStart(),
+    nitro(),
     viteReact(),
   ],
   server: { port: 5174 },
