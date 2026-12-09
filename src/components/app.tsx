@@ -110,7 +110,7 @@ export function App() {
         </header>
 
         <main className="mx-auto max-w-[1520px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-          {activePage === "Overview" ? <Overview onCreate={() => setCreateOpen(true)} /> : <ModulePage page={activePage} onCreate={() => setCreateOpen(true)} />}
+          {activePage === "Overview" ? <Overview onCreate={() => setCreateOpen(true)} /> : <ModulePage key={`${activePage}-${workspace.code}`} page={activePage} onCreate={() => setCreateOpen(true)} />}
         </main>
       </div>
 

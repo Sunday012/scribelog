@@ -6,10 +6,13 @@ import {
   CalendarDays,
   ClipboardCheck,
   FileArchive,
+  FileBarChart,
   Gavel,
+  History,
   LayoutDashboard,
   MapPinned,
   MessageSquareText,
+  UserRoundCog,
   UsersRound,
   type LucideIcon,
 } from "lucide-react";
@@ -34,6 +37,7 @@ export const navigation: NavGroup[] = [
     items: [
       { label: "Organisation", icon: Building2 },
       { label: "People", icon: UsersRound, count: 12 },
+      { label: "Staff & roles", icon: UserRoundCog },
       { label: "Ministry plan", icon: ClipboardCheck },
     ],
   },
@@ -53,6 +57,8 @@ export const navigation: NavGroup[] = [
       { label: "Record book", icon: BookOpenText },
       { label: "Documents", icon: FileArchive },
       { label: "Sanctions", icon: Gavel },
+      { label: "Reports & returns", icon: FileBarChart },
+      { label: "Activity audit", icon: History },
     ],
   },
 ];

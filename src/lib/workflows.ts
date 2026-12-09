@@ -1,0 +1,139 @@
+import type { WorkspaceLevel } from "./data";
+
+export type RecordStatus = "Active" | "Draft" | "Pending" | "Approved" | "On leave" | "Closed";
+
+export interface WorkflowDefinition {
+  id: string;
+  label: string;
+  description: string;
+  levels?: WorkspaceLevel[];
+}
+
+export interface ModuleRecord {
+  id: string;
+  page: string;
+  workflow: string;
+  title: string;
+  reference: string;
+  unit: string;
+  status: RecordStatus;
+  date: string;
+  detail: string;
+  attachment?: string;
+  createdAt: string;
+}
+
+export interface AuditEntry {
+  id: string;
+  action: string;
+  actor: string;
+  page: string;
+  detail: string;
+  occurredAt: string;
+}
+
+const allLevels: WorkspaceLevel[] = ["Field", "Area", "District", "Assembly"];
+
+export const moduleWorkflows: Record<string, WorkflowDefinition[]> = {
+  Organisation: [
+    { id: "hq", label: "Manage HQ", description: "General and location information", levels: ["Field", "Area"] },
+    { id: "areas", label: "Areas", description: "Create and maintain areas", levels: ["Field"] },
+    { id: "districts", label: "Districts", description: "Create and maintain districts", levels: ["Area"] },
+    { id: "assemblies", label: "Assemblies", description: "Create and maintain assemblies", levels: ["Area", "District"] },
+    { id: "branch", label: "Branch profile", description: "Manage local branch details", levels: ["Assembly"] },
+    { id: "transfers", label: "Transfers", description: "Unit transfers and approvals", levels: allLevels },
+  ],
+  People: [
+    { id: "members", label: "Members", description: "Full membership register", levels: allLevels },
+    { id: "communicants", label: "Communicants", description: "Communion eligibility and history", levels: ["Area", "District", "Assembly"] },
+    { id: "baptism", label: "Baptism", description: "Baptism records and cards", levels: ["Assembly"] },
+    { id: "tithers", label: "Tithers", description: "Tither register and cards", levels: ["Assembly"] },
+    { id: "permits", label: "Permits & cards", description: "ISV/TNL permits and church cards", levels: ["Assembly"] },
+    { id: "marriage", label: "Marriage licences", description: "Applications and issued licences", levels: ["Assembly"] },
+    { id: "departments", label: "Departments", description: "Selection and appointments", levels: ["Assembly"] },
+  ],
+  "Staff & roles": [
+    { id: "staff", label: "Staff registry", description: "Ministers, officers and staff", levels: allLevels },
+    { id: "appointments", label: "Appointments", description: "Apostles, pastors and officers", levels: allLevels },
+    { id: "roles", label: "Roles", description: "Council, supervisor and admin roles", levels: allLevels },
+    { id: "leave", label: "Leave", description: "Sick and sabbatical leave", levels: allLevels },
+    { id: "discipline", label: "Employment actions", description: "Suspension and termination", levels: allLevels },
+    { id: "shifts", label: "Shift management", description: "Schedules and transfer reports", levels: allLevels },
+    { id: "payroll", label: "Payroll", description: "Minister and staff payroll", levels: ["Field"] },
+    { id: "retirement", label: "Retirement", description: "Retirement workflow", levels: ["Field"] },
+  ],
+  "Ministry plan": [
+    { id: "drafts", label: "Monthly drafts", description: "Plan services and ministry activity", levels: allLevels },
+    { id: "reports", label: "Plan reports", description: "Submit and review completed plans", levels: allLevels },
+  ],
+  Attendance: [
+    { id: "services", label: "Service logs", description: "Service attendance registers", levels: allLevels },
+    { id: "meetings", label: "Meeting attendance", description: "Council and staff attendance", levels: allLevels },
+    { id: "staff", label: "Staff attendance", description: "Shifts and self attendance", levels: allLevels },
+  ],
+  Finance: [
+    { id: "account-book", label: "Account book", description: "Income, expenses and journal entries", levels: allLevels },
+    { id: "payments", label: "Payments", description: "Record and approve payments", levels: ["Field"] },
+    { id: "subaccounts", label: "Sub-accounts", description: "Create and reconcile sub-accounts", levels: ["Field"] },
+    { id: "returns", label: "Returns", description: "Monthly financial returns", levels: allLevels },
+  ],
+  Assets: [
+    { id: "land", label: "Land", description: "Owned and rented land", levels: allLevels },
+    { id: "buildings", label: "Buildings", description: "Church and other buildings", levels: allLevels },
+    { id: "mission-houses", label: "Mission houses", description: "Mission house registry", levels: allLevels },
+    { id: "inventory", label: "Inventory", description: "Equipment and consumables", levels: ["Assembly"] },
+  ],
+  Meetings: [
+    { id: "minutes", label: "Minutes book", description: "Meeting minutes and resolutions", levels: allLevels },
+    { id: "attendance", label: "Attendance register", description: "Participants and apologies", levels: allLevels },
+  ],
+  Events: [
+    { id: "events", label: "Manage events", description: "Event details and venues", levels: allLevels },
+    { id: "calendar", label: "Calendar", description: "Shared ministry calendar", levels: allLevels },
+    { id: "order", label: "Programme OOS", description: "Order of service programmes", levels: allLevels },
+  ],
+  "Record book": [
+    { id: "prophecies", label: "Prophecies", description: "Text, PDF and audio records", levels: allLevels },
+    { id: "teachings", label: "Teachings & sermons", description: "Teaching and sermon archive", levels: allLevels },
+    { id: "announcements", label: "Announcements", description: "Church announcements", levels: ["Assembly"] },
+  ],
+  Documents: [
+    { id: "documents", label: "Documents", description: "PDF and office files", levels: allLevels },
+    { id: "images", label: "Images", description: "Church image archive", levels: allLevels },
+    { id: "audio", label: "Audio", description: "Sermons and prophecy audio", levels: allLevels },
+  ],
+  Sanctions: [
+    { id: "cases", label: "Sanction cases", description: "Cases, decisions and outcomes", levels: allLevels },
+    { id: "types", label: "Sanction types", description: "Configurable sanction categories", levels: allLevels },
+  ],
+  "Reports & returns": [
+    { id: "operational", label: "Operational reports", description: "Unit, people and activity reports", levels: allLevels },
+    { id: "financial", label: "Financial returns", description: "Monthly return submissions", levels: allLevels },
+    { id: "transfers", label: "Transfer reports", description: "People and minister movements", levels: allLevels },
+  ],
+  "Activity audit": [
+    { id: "audit", label: "Audit trail", description: "Who changed what and when", levels: allLevels },
+  ],
+};
+
+export function workflowsFor(page: string, level: WorkspaceLevel) {
+  return (moduleWorkflows[page] ?? []).filter((workflow) => !workflow.levels || workflow.levels.includes(level));
+}
+
+export const seedModuleRecords: ModuleRecord[] = [
+  { id: "rec-1", page: "Organisation", workflow: "areas", title: "Akure Area", reference: "AREA-0024", unit: "Ondo Field", status: "Active", date: "2026-12-02", detail: "Commissioner: Pastor M. Osei", createdAt: "2026-12-02T09:00:00.000Z" },
+  { id: "rec-2", page: "People", workflow: "members", title: "Michael A. Osei", reference: "SL-00412", unit: "Akure Area", status: "Active", date: "2026-11-20", detail: "Area Pastor", createdAt: "2026-11-20T10:00:00.000Z" },
+  { id: "rec-3", page: "Staff & roles", workflow: "leave", title: "Daniel Chukwu", reference: "LEAVE-019", unit: "Owo District", status: "On leave", date: "2026-12-06", detail: "Sabbatical leave · 30 days", createdAt: "2026-12-06T13:30:00.000Z" },
+  { id: "rec-4", page: "Finance", workflow: "returns", title: "October field return", reference: "RET-2026-10", unit: "Ondo Field", status: "Approved", date: "2026-11-05", detail: "₦8,420,000 · 91% submitted", createdAt: "2026-11-05T08:15:00.000Z" },
+  { id: "rec-5", page: "Assets", workflow: "buildings", title: "Field headquarters", reference: "AST-0012", unit: "Ondo Field", status: "Active", date: "2026-10-12", detail: "Church building · Owned · Akure", createdAt: "2026-10-12T11:00:00.000Z" },
+  { id: "rec-6", page: "Meetings", workflow: "minutes", title: "Field council meeting", reference: "MIN-0082", unit: "Ondo Field", status: "Approved", date: "2026-12-08", detail: "12 resolutions · 24 attendees", attachment: "field-council-minutes.pdf", createdAt: "2026-12-08T16:00:00.000Z" },
+  { id: "rec-7", page: "Events", workflow: "order", title: "End-of-year Thanksgiving", reference: "OOS-1209", unit: "All assemblies", status: "Draft", date: "2026-12-22", detail: "Programme order of service", createdAt: "2026-12-09T08:30:00.000Z" },
+  { id: "rec-8", page: "Record book", workflow: "prophecies", title: "Field convention prophecy", reference: "PRO-0031", unit: "Ondo Field", status: "Approved", date: "2026-11-28", detail: "Text and audio record", attachment: "convention-prophecy.mp3", createdAt: "2026-11-28T14:00:00.000Z" },
+  { id: "rec-9", page: "Sanctions", workflow: "cases", title: "Pastoral review case", reference: "SAN-0017", unit: "Akure Area", status: "Pending", date: "2026-12-07", detail: "Awaiting council review", createdAt: "2026-12-07T09:45:00.000Z" },
+];
+
+export const seedAuditEntries: AuditEntry[] = [
+  { id: "audit-1", action: "Approved return", actor: "Samuel Iju", page: "Finance", detail: "October field return · RET-2026-10", occurredAt: "2026-12-09T10:42:00.000Z" },
+  { id: "audit-2", action: "Created meeting minutes", actor: "Grace Oluwaseun", page: "Meetings", detail: "Field council meeting · MIN-0082", occurredAt: "2026-12-09T09:16:00.000Z" },
+  { id: "audit-3", action: "Updated staff leave", actor: "Samuel Iju", page: "Staff & roles", detail: "Daniel Chukwu · LEAVE-019", occurredAt: "2026-12-08T15:30:00.000Z" },
+];
