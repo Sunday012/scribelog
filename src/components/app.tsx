@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   ArrowRight,
   Bell,
@@ -26,7 +26,7 @@ import { ModulePage } from "./module-page";
 import { StaffForm } from "./staff-form";
 import { Button } from "./ui/button";
 import { Dialog, DialogContent, DialogHeader } from "./ui/dialog";
-import { navigation, workspaces } from "@/lib/data";
+import { navigationFor, type WorkspaceLevel } from "@/lib/data";
 import { cn } from "@/lib/utils";
 import { type Accent, useAppStore } from "@/store/app-store";
 
@@ -37,13 +37,31 @@ const accentOptions: Array<{ value: Accent; label: string; color: string }> = [
   { value: "plum", label: "Plum", color: "#75547d" },
 ];
 
-export function App() {
-  const { activePage, accent, workspace, sidebarOpen, setActivePage, setAccent, setWorkspace, setSidebarOpen } = useAppStore();
+export function App({ requiredLevel }: { requiredLevel?: WorkspaceLevel }) {
+  const { activePage, accent, workspace, authSession, sidebarOpen, setActivePage, setAccent, setSidebarOpen } = useAppStore();
   const [searchOpen, setSearchOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [dark, setDark] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
+  const workspaceNavigation = useMemo(() => navigationFor(workspace.level), [workspace.level]);
+  const hydrated = useSyncExternalStore(
+    (onStoreChange) => useAppStore.persist.onFinishHydration(onStoreChange),
+    () => useAppStore.persist.hasHydrated(),
+    () => false,
+  );
+
+  useEffect(() => {
+    if (!hydrated) return;
+    if (!authSession) {
+      window.location.replace(`/login${requiredLevel ? `?level=${requiredLevel.toLowerCase()}` : ""}`);
+      return;
+    }
+    if (requiredLevel && workspace.level !== requiredLevel) {
+      window.location.replace(`/login?level=${requiredLevel.toLowerCase()}`);
+      return;
+    }
+  }, [authSession, hydrated, requiredLevel, workspace.level]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -66,6 +84,9 @@ export function App() {
   useEffect(() => {
     document.documentElement.dataset.accent = accent;
   }, [accent]);
+
+  const accessReady = hydrated && authSession && (!requiredLevel || workspace.level === requiredLevel);
+  if (!accessReady) return <div className="grid min-h-[100dvh] place-items-center bg-[#f4f6f3] text-sm font-semibold text-[#607068]">Verifying workspace access…</div>;
 
   return (
     <div className={cn("app-root min-h-screen bg-[#f4f6f3] text-[#1c2923]", `theme-${accent}`, dark && "dark-mode")}>
@@ -116,13 +137,13 @@ export function App() {
 
       <button onClick={() => setCreateOpen(true)} className="fixed bottom-5 right-5 z-30 flex size-14 items-center justify-center rounded-2xl bg-[var(--brand)] text-white shadow-xl sm:hidden" aria-label="Create new"><Plus className="size-6" /></button>
 
-      <SearchDialog open={searchOpen} onOpenChange={setSearchOpen} inputRef={searchRef} onSelect={(page) => { setActivePage(page); setSearchOpen(false); }} />
+      <SearchDialog navigation={workspaceNavigation} open={searchOpen} onOpenChange={setSearchOpen} inputRef={searchRef} onSelect={(page) => { setActivePage(page); setSearchOpen(false); }} />
       <CreateDialog key={activePage} open={createOpen} onOpenChange={setCreateOpen} activePage={activePage} />
     </div>
   );
 }
 
-function SearchDialog({ open, onOpenChange, inputRef, onSelect }: { open: boolean; onOpenChange: (open: boolean) => void; inputRef: React.RefObject<HTMLInputElement | null>; onSelect: (page: string) => void }) {
+function SearchDialog({ navigation, open, onOpenChange, inputRef, onSelect }: { navigation: ReturnType<typeof navigationFor>; open: boolean; onOpenChange: (open: boolean) => void; inputRef: React.RefObject<HTMLInputElement | null>; onSelect: (page: string) => void }) {
   const [query, setQuery] = useState("");
   const pages = navigation.flatMap((group) => group.items);
   const results = useMemo(() => pages.filter((item) => item.label.toLowerCase().includes(query.toLowerCase())), [query, pages]);

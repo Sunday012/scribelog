@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { ModuleRecord, RecordStatus } from "./workflows";
+import type { WorkspaceIdentity, WorkspaceLevel } from "./data";
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -17,9 +18,32 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
   : null;
 
 export async function signInWithSupabase(email: string, password: string) {
-  if (!supabase) return { configured: false as const, error: null };
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
-  return { configured: true as const, error };
+  if (!supabase) return { configured: false as const, data: null, error: null };
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  return { configured: true as const, data, error };
+}
+
+export async function getAuthenticatedWorkspaces(): Promise<{ workspaces: WorkspaceIdentity[]; error: Error | null }> {
+  if (!supabase) return { workspaces: [], error: null };
+  const { data: authData } = await supabase.auth.getUser();
+  if (!authData.user) return { workspaces: [], error: new Error("Your sign-in session could not be verified.") };
+  const { data, error } = await supabase
+    .from("workspace_members")
+    .select("role, permissions, workspaces!inner(code, name, level)")
+    .eq("user_id", authData.user.id);
+  if (error) return { workspaces: [], error: new Error(error.message) };
+  const workspaces = (data ?? []).flatMap((membership) => {
+    const raw = membership.workspaces as unknown as { code: string; name: string; level: WorkspaceLevel } | Array<{ code: string; name: string; level: WorkspaceLevel }>;
+    const unit = Array.isArray(raw) ? raw[0] : raw;
+    if (!unit) return [];
+    return [{ ...unit, role: membership.role, administrator: authData.user.user_metadata?.full_name ?? authData.user.email?.split("@")[0] ?? "Workspace member", email: authData.user.email ?? "" }];
+  });
+  return { workspaces, error: null };
+}
+
+export async function signOutFromSupabase() {
+  if (!supabase) return;
+  await supabase.auth.signOut();
 }
 
 export async function sendPasswordRecovery(email: string) {

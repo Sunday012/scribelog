@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { WorkspaceLevel } from "@/lib/data";
+import { workspaces, type WorkspaceIdentity } from "@/lib/data";
 import { seedAuditEntries, seedModuleRecords, type AuditEntry, type ModuleRecord } from "@/lib/workflows";
 import { syncModuleRecord, syncRecordStatus } from "@/lib/supabase";
 
@@ -9,13 +9,22 @@ export type Accent = "forest" | "indigo" | "terracotta" | "plum";
 interface AppState {
   activePage: string;
   accent: Accent;
-  workspace: { name: string; level: WorkspaceLevel; code: string };
+  workspace: WorkspaceIdentity;
+  authSession: {
+    userId: string;
+    email: string;
+    administrator: string;
+    role: string;
+    workspaces: WorkspaceIdentity[];
+  } | null;
   sidebarOpen: boolean;
   moduleRecords: ModuleRecord[];
   auditEntries: AuditEntry[];
   setActivePage: (page: string) => void;
   setAccent: (accent: Accent) => void;
   setWorkspace: (workspace: AppState["workspace"]) => void;
+  signIn: (session: NonNullable<AppState["authSession"]>, workspace: WorkspaceIdentity) => void;
+  signOut: () => void;
   setSidebarOpen: (open: boolean) => void;
   addModuleRecord: (record: Omit<ModuleRecord, "id" | "reference" | "createdAt">) => ModuleRecord;
   updateRecordStatus: (id: string, status: ModuleRecord["status"]) => void;
@@ -26,13 +35,16 @@ export const useAppStore = create<AppState>()(
     (set, get) => ({
       activePage: "Overview",
       accent: "forest",
-      workspace: { name: "Ondo Field", level: "Field", code: "FAC-OD-1074" },
+      workspace: workspaces[0],
+      authSession: null,
       sidebarOpen: false,
       moduleRecords: seedModuleRecords,
       auditEntries: seedAuditEntries,
       setActivePage: (activePage) => set({ activePage, sidebarOpen: false }),
       setAccent: (accent) => set({ accent }),
       setWorkspace: (workspace) => set({ workspace }),
+      signIn: (authSession, workspace) => set({ authSession, workspace, activePage: "Overview" }),
+      signOut: () => set({ authSession: null, workspace: workspaces[0], activePage: "Overview" }),
       setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
       addModuleRecord: (record) => {
         const sequence = Date.now().toString().slice(-6);
@@ -47,7 +59,7 @@ export const useAppStore = create<AppState>()(
           auditEntries: [{
             id: `audit-${sequence}`,
             action: `Created ${record.workflow.replaceAll("-", " ")}`,
-            actor: "Samuel Iju",
+            actor: get().authSession?.administrator ?? "Workspace administrator",
             page: record.page,
             detail: `${record.title} · ${created.reference}`,
             occurredAt: created.createdAt,
@@ -66,7 +78,7 @@ export const useAppStore = create<AppState>()(
           auditEntries: [{
             id: `audit-${Date.now().toString().slice(-6)}`,
             action: `Marked record ${status.toLowerCase()}`,
-            actor: "Samuel Iju",
+            actor: get().authSession?.administrator ?? "Workspace administrator",
             page: target.page,
             detail: `${target.title} · ${target.reference}`,
             occurredAt: now,
@@ -76,6 +88,6 @@ export const useAppStore = create<AppState>()(
         void syncRecordStatus(id, status);
       },
     }),
-    { name: "scribe-log-preferences", partialize: ({ activePage, accent, workspace, moduleRecords, auditEntries }) => ({ activePage, accent, workspace, moduleRecords, auditEntries }) },
+    { name: "scribe-log-preferences", partialize: ({ activePage, accent, workspace, authSession, moduleRecords, auditEntries }) => ({ activePage, accent, workspace, authSession, moduleRecords, auditEntries }) },
   ),
 );

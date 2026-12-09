@@ -39,19 +39,24 @@ const quickLogs = [
   { label: "Register", detail: "Open the people register", icon: ScrollText, page: "People" },
 ];
 
+const overviewByLevel = {
+  Field: { metrics: [["Total people", "4,284", "8.2%", "Across the field"], ["Areas", "12", "3 new", "24 districts"], ["Attendance rate", "78.4%", "2.1%", "Field average"], ["Monthly returns", "₦8.42m", "5.4%", "91% submitted"]], structure: [["Areas", "12", "All active"], ["Districts", "24", "2 pending review"], ["Assemblies", "50", "4 new this year"]] },
+  Area: { metrics: [["Area members", "1,184", "6.4%", "Across Akure Area"], ["Districts", "6", "1 new", "18 assemblies"], ["Attendance rate", "81.2%", "3.0%", "Area average"], ["District returns", "₦2.18m", "4.8%", "5 of 6 submitted"]], structure: [["Districts", "6", "All connected"], ["Assemblies", "18", "1 pending review"], ["Area officers", "32", "3 appointments due"]] },
+  District: { metrics: [["District members", "486", "4.1%", "Across Owo District"], ["Assemblies", "7", "1 new", "All connected"], ["Attendance rate", "84.6%", "1.7%", "District average"], ["Assembly returns", "₦684k", "2.2%", "6 of 7 submitted"]], structure: [["Assemblies", "7", "All active"], ["Ministers", "14", "1 on leave"], ["Local officers", "48", "2 reviews due"]] },
+  Assembly: { metrics: [["Local members", "214", "5.8%", "Victory Assembly"], ["Departments", "8", "1 new", "All active"], ["Sunday attendance", "186", "4.3%", "Latest service"], ["Local account", "₦248k", "7.1%", "This month"]], structure: [["Departments", "8", "All active"], ["Workers", "36", "2 on leave"], ["Families", "72", "4 new this year"]] },
+} as const;
+
 export function Overview({ onCreate }: { onCreate: () => void }) {
-  const { workspace, setActivePage } = useAppStore();
+  const { workspace, authSession, setActivePage } = useAppStore();
+  const overview = overviewByLevel[workspace.level];
   return <div className="space-y-6">
     <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-      <div><p className="mb-1 text-sm font-medium text-[#78847d]">{todayLabel}</p><h2 className="font-display text-2xl font-semibold tracking-[-0.035em] text-[#16271f] sm:text-[28px]">Good evening, Samuel.</h2><p className="mt-1.5 text-sm text-[#718078]">Here’s what’s happening across {workspace.name}.</p></div>
+      <div><div className="mb-2 inline-flex rounded-full bg-[var(--brand-soft)] px-3 py-1 text-[9px] font-black uppercase tracking-[0.14em] text-[var(--brand)]">{workspace.level} command workspace</div><p className="mb-1 text-sm font-medium text-[#78847d]">{todayLabel}</p><h2 className="font-display text-2xl font-semibold tracking-[-0.035em] text-[#16271f] sm:text-[28px]">Good evening, {authSession?.administrator.split(" ")[0] ?? "Administrator"}.</h2><p className="mt-1.5 text-sm text-[#718078]">Here’s what’s happening across {workspace.name}.</p></div>
       <div className="flex gap-2"><Button variant="outline" onClick={() => setActivePage("Documents")}><FileText className="size-4" /> View reports</Button><Button onClick={onCreate}><Plus className="size-4" /> Quick add</Button></div>
     </section>
 
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <Metric title="Total members" value="4,284" change="8.2%" trend="up" note="vs. last month" icon={UsersRound} tone="green" />
-      <Metric title="Church units" value="86" change="3 new" trend="up" note="12 areas · 24 districts" icon={Building2} tone="amber" />
-      <Metric title="Attendance rate" value="78.4%" change="2.1%" trend="up" note="This month" icon={CheckCircle2} tone="blue" />
-      <Metric title="October returns" value="₦8.42m" change="5.4%" trend="down" note="91% submitted" icon={Banknote} tone="purple" />
+      {overview.metrics.map(([title, value, change, note], index) => <Metric key={title} title={title} value={value} change={change} trend={index === 3 ? "down" : "up"} note={note} icon={[UsersRound, Building2, CheckCircle2, Banknote][index]} tone={["green", "amber", "blue", "purple"][index]} />)}
     </section>
 
     <section className="panel overflow-hidden">
@@ -70,11 +75,7 @@ export function Overview({ onCreate }: { onCreate: () => void }) {
         <PanelHeader title="Organisation" description="Your connected church structure" action="Manage" onAction={() => setActivePage("Organisation")} />
         <div className="px-5 pb-5 sm:px-6 sm:pb-6">
           <div className="relative space-y-2">
-            {[
-              ["Areas", "12", "All active", "A", "bg-[#e0eee8] text-[#26705a]"],
-              ["Districts", "24", "2 pending review", "D", "bg-[#f2ead8] text-[#8a6420]"],
-              ["Assemblies", "50", "4 new this year", "A", "bg-[#e1e9f4] text-[#456b9c]"],
-            ].map(([label, value, detail, short, tone], i) => <button key={label} onClick={() => setActivePage("Organisation")} className="group flex w-full items-center gap-3 rounded-xl border border-[#e8ebe8] p-3 text-left transition hover:border-[var(--brand)]/30 hover:bg-[var(--brand-soft)]"><span className={cn("grid size-9 place-items-center rounded-lg text-xs font-black", tone)}>{short}</span><span className="min-w-0 flex-1"><span className="block text-sm font-bold text-[#26352d]">{label}</span><span className="block truncate text-[11px] text-[#829087]">{detail}</span></span><strong className="font-display text-lg text-[#24342c]">{value}</strong><ChevronRight className="size-4 text-[#b3bbb5] transition group-hover:translate-x-0.5 group-hover:text-[var(--brand)]" /></button>)}
+            {overview.structure.map(([label, value, detail], index) => <button key={label} onClick={() => setActivePage("Organisation")} className="group flex w-full items-center gap-3 rounded-xl border border-[#e8ebe8] p-3 text-left transition hover:border-[var(--brand)]/30 hover:bg-[var(--brand-soft)]"><span className={cn("grid size-9 place-items-center rounded-lg text-xs font-black", ["bg-[#e0eee8] text-[#26705a]", "bg-[#f2ead8] text-[#8a6420]", "bg-[#e1e9f4] text-[#456b9c]"][index])}>{label[0]}</span><span className="min-w-0 flex-1"><span className="block text-sm font-bold text-[#26352d]">{label}</span><span className="block truncate text-[11px] text-[#829087]">{detail}</span></span><strong className="font-display text-lg text-[#24342c]">{value}</strong><ChevronRight className="size-4 text-[#b3bbb5] transition group-hover:translate-x-0.5 group-hover:text-[var(--brand)]" /></button>)}
           </div>
           <div className="mt-4 flex items-center gap-2 rounded-xl bg-[#f5f7f5] px-3 py-2.5 text-xs text-[#6f7c74]"><span className="size-2 rounded-full bg-[#56a681]" /><span className="flex-1">All systems connected</span><span className="font-semibold text-[#516159]">Last sync just now</span></div>
         </div>

@@ -37,8 +37,9 @@ export function ModulePage({ page, onCreate: _onCreate }: { page: string; onCrea
   const selected = workflows.find((workflow) => workflow.id === activeWorkflow) ?? workflows[0];
   const records = useMemo(() => moduleRecords.filter((record) => {
     const haystack = `${record.title} ${record.reference} ${record.unit} ${record.detail}`.toLowerCase();
-    return record.page === page && (!selected || record.workflow === selected.id) && haystack.includes(query.toLowerCase());
-  }), [moduleRecords, page, query, selected]);
+    const inScope = workspace.level === "Field" || record.unit === workspace.name || record.unit === "All assemblies";
+    return inScope && record.page === page && (!selected || record.workflow === selected.id) && haystack.includes(query.toLowerCase());
+  }), [moduleRecords, page, query, selected, workspace.level, workspace.name]);
 
   const exportRows = () => {
     const values = records.map((record) => [record.reference, record.title, record.unit, record.status, record.date, record.detail]);
@@ -62,7 +63,7 @@ export function ModulePage({ page, onCreate: _onCreate }: { page: string; onCrea
     <section aria-label={`${page} workflows`} className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
       {workflows.map((workflow) => {
         const active = workflow.id === activeWorkflow;
-        const count = moduleRecords.filter((record) => record.page === page && record.workflow === workflow.id).length;
+        const count = moduleRecords.filter((record) => (workspace.level === "Field" || record.unit === workspace.name || record.unit === "All assemblies") && record.page === page && record.workflow === workflow.id).length;
         return <button key={workflow.id} onClick={() => setActiveWorkflow(workflow.id)} className={cn("rounded-2xl border p-4 text-left transition", active ? "border-[var(--brand)] bg-[var(--brand)] text-white shadow-lg" : "border-[#dfe5e1] bg-white hover:-translate-y-0.5 hover:border-[var(--brand)]/35 hover:shadow-sm")}><span className="flex items-start justify-between gap-4"><span className={cn("grid size-9 place-items-center rounded-xl", active ? "bg-white/15" : "bg-[var(--brand-soft)] text-[var(--brand)]")}><FileText className="size-[17px]" /></span><span className={cn("rounded-full px-2 py-1 text-[9px] font-bold", active ? "bg-white/12 text-white/70" : "bg-[#f0f3f0] text-[#78847d]")}>{count}</span></span><strong className="mt-4 block text-sm">{workflow.label}</strong><span className={cn("mt-1 block text-[11px] leading-4", active ? "text-white/60" : "text-[#849088]")}>{workflow.description}</span></button>;
       })}
     </section>
