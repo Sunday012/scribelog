@@ -16,10 +16,10 @@ export function LoginPage() {
   };
 
   return (
-    <main className="min-h-[100dvh] bg-[#f2f5f2] p-0 sm:p-4 lg:grid lg:place-items-center lg:p-8">
-      <div className="mx-auto grid min-h-[100dvh] w-full max-w-[1180px] overflow-hidden bg-white shadow-[0_24px_80px_rgba(17,45,35,0.14)] sm:min-h-0 sm:rounded-[28px] sm:border sm:border-white lg:grid-cols-[0.94fr_1.06fr]">
-        <section className="order-2 flex items-center px-5 py-8 sm:px-10 sm:py-12 lg:order-1 lg:px-16 lg:py-16">
-          <div className="mx-auto w-full max-w-[430px]">
+    <main className="min-h-[100dvh] bg-white">
+      <div className="grid min-h-[100dvh] w-full overflow-hidden bg-white lg:grid-cols-[0.9fr_1.1fr]">
+        <section className="order-2 flex items-center px-5 py-8 sm:px-10 sm:py-12 lg:order-1 lg:px-[clamp(56px,7vw,144px)] lg:py-12">
+          <div className="mx-auto w-full max-w-[460px]">
             <div className="mb-8 hidden items-center gap-3 lg:flex">
               <BrandMark />
               <div><div className="font-display text-lg font-semibold text-[#173f35]">Scribe Log</div><div className="text-[9px] font-bold uppercase tracking-[0.2em] text-[#8a968f]">Church workspace</div></div>
@@ -53,7 +53,7 @@ export function LoginPage() {
           </div>
         </section>
 
-        <aside className="relative order-1 min-h-[230px] overflow-hidden bg-[#173f35] px-6 py-7 text-white sm:min-h-[280px] sm:px-10 lg:order-2 lg:min-h-[720px] lg:px-14 lg:py-14">
+        <aside className="relative order-1 min-h-[230px] overflow-hidden bg-[#173f35] px-6 py-7 text-white sm:min-h-[280px] sm:px-10 lg:order-2 lg:min-h-[100dvh] lg:px-[clamp(56px,6vw,120px)] lg:py-14">
           <div className="absolute -right-24 -top-28 size-[420px] rounded-full border border-white/10" />
           <div className="absolute -right-8 -top-12 size-[300px] rounded-full border border-white/10" />
           <div className="absolute bottom-[-180px] left-[-120px] size-[440px] rounded-full bg-[#23654f] opacity-55" />
