@@ -1,0 +1,41 @@
+import { ChevronDown, ChevronsUpDown, LogOut, Plus, Settings, X } from "lucide-react";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { navigation, workspaces } from "@/lib/data";
+import { cn } from "@/lib/utils";
+import { useAppStore } from "@/store/app-store";
+import { Button } from "./ui/button";
+
+export function AppSidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { activePage, workspace, setActivePage, setWorkspace } = useAppStore();
+  return <>
+    {open && <button className="fixed inset-0 z-40 bg-[#0d211a]/45 backdrop-blur-sm lg:hidden" onClick={onClose} aria-label="Close navigation" />}
+    <aside className={cn("fixed inset-y-0 left-0 z-50 flex w-[264px] flex-col border-r border-white/10 bg-[#173f35] text-white transition-transform duration-300 lg:translate-x-0", open ? "translate-x-0" : "-translate-x-full")}>
+      <div className="flex h-[72px] items-center gap-3 border-b border-white/10 px-5">
+        <Logo />
+        <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close menu" className="ml-auto text-white/60 hover:bg-white/10 hover:text-white lg:hidden"><X className="size-5" /></Button>
+      </div>
+      <div className="px-3 pb-2 pt-4">
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger asChild><button className="flex w-full items-center gap-3 rounded-xl border border-white/10 bg-white/[0.07] p-2.5 text-left transition hover:bg-white/[0.11]"><span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#d8aa58] text-sm font-black text-[#173f35]">{workspace.level.slice(0, 1)}</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{workspace.name}</span><span className="mt-0.5 block text-[10px] font-semibold uppercase tracking-[0.12em] text-white/50">{workspace.level} workspace</span></span><ChevronsUpDown className="size-4 text-white/45" /></button></DropdownMenu.Trigger>
+          <DropdownMenu.Portal><DropdownMenu.Content sideOffset={8} align="start" className="z-[60] w-[238px] rounded-2xl border border-[#e0e6e2] bg-white p-2 text-[#27352e] shadow-2xl outline-none">
+            <div className="px-2.5 pb-2 pt-1 text-[10px] font-bold uppercase tracking-[0.12em] text-[#98a19b]">Switch workspace</div>
+            {workspaces.map((item) => <DropdownMenu.Item key={item.code} onSelect={() => setWorkspace(item)} className="flex cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 outline-none hover:bg-[#f1f5f2]"><span className="grid size-8 place-items-center rounded-lg bg-[var(--brand-soft)] text-xs font-black text-[var(--brand)]">{item.level[0]}</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{item.name}</span><span className="block text-[10px] text-[#88938c]">{item.level}</span></span>{workspace.code === item.code && <span className="size-1.5 rounded-full bg-[var(--brand)]" />}</DropdownMenu.Item>)}
+            <DropdownMenu.Separator className="my-1 h-px bg-[#edf0ed]" /><DropdownMenu.Item className="flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-[var(--brand)] outline-none hover:bg-[var(--brand-soft)]"><Plus className="size-4" /> Join with FAC</DropdownMenu.Item>
+          </DropdownMenu.Content></DropdownMenu.Portal>
+        </DropdownMenu.Root>
+      </div>
+
+      <nav className="scrollbar-none flex-1 overflow-y-auto px-3 py-2">
+        {navigation.map((group) => <div key={group.label} className="mb-3"><div className="mb-1 px-3 text-[9px] font-bold uppercase tracking-[0.16em] text-white/35">{group.label}</div><div className="space-y-0.5">{group.items.map((item) => { const active = item.label === activePage; return <button key={item.label} onClick={() => setActivePage(item.label)} className={cn("group flex h-9 w-full items-center gap-3 rounded-xl border px-3 text-[13px] font-medium transition", active ? "border-white/20 bg-[var(--brand-soft)] text-[var(--brand)] shadow-sm" : "border-transparent text-white/68 hover:bg-white/[0.07] hover:text-white")}><item.icon className={cn("size-[17px]", active ? "text-[var(--brand)]" : "text-white/50 group-hover:text-white/80")} /><span className="flex-1 text-left">{item.label}</span>{item.count && <span className={cn("rounded-full px-1.5 py-0.5 text-[9px] font-bold", active ? "bg-white/80 text-[var(--brand)]" : "bg-white/10 text-white/60")}>{item.count}</span>}</button>; })}</div></div>)}
+      </nav>
+
+      <div className="border-t border-white/10 p-3">
+        <button className="flex w-full items-center gap-3 rounded-xl p-2 text-left transition hover:bg-white/[0.07]"><span className="grid size-9 place-items-center rounded-full bg-[#e0b864] text-xs font-bold text-[#173f35]">SA</span><span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold">Samuel Iju</span><span className="block truncate text-[10px] text-white/45">Field administrator</span></span><ChevronDown className="size-4 text-white/40" /></button>
+      </div>
+    </aside>
+  </>;
+}
+
+function Logo() {
+  return <><div className="relative grid size-9 place-items-center rounded-xl bg-white text-[#173f35] shadow-sm"><span className="font-display text-lg font-black italic">S</span><span className="absolute bottom-1.5 right-1.5 size-1.5 rounded-full bg-[#d8aa58]" /></div><div><div className="font-display text-[17px] font-semibold tracking-[-0.02em]">Scribe Log</div><div className="text-[9px] font-semibold uppercase tracking-[0.18em] text-white/40">Church workspace</div></div></>;
+}
