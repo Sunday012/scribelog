@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowDown, ArrowRight, BookOpenText, Boxes, CalendarDays, Check, ChevronRight, CircleDollarSign, FileCheck2, Landmark, Menu, Network, ShieldCheck, UsersRound } from "lucide-react";
+import { ArrowDown, ArrowRight, BookOpenText, Boxes, CalendarDays, Check, ChevronRight, CircleDollarSign, Landmark, Menu, Network, ShieldCheck, UsersRound } from "lucide-react";
 import { ScribeMark } from "./brand-mark";
 
 const modules = [
@@ -82,7 +82,7 @@ export function LandingPage() {
 
         <section id="system" className="bg-[#f0f3eb]"><div className="mx-auto max-w-[1460px] px-5 py-20 sm:px-9 lg:px-12 lg:py-32"><div className="grid gap-12 lg:grid-cols-[0.72fr_1.28fr] lg:gap-20"><div className="lg:sticky lg:top-10 lg:self-start"><div className="text-[10px] font-black uppercase tracking-[0.2em] text-[#26705a]">The whole church, in view</div><h2 className="mt-5 text-5xl font-black uppercase leading-[0.9] tracking-[-0.065em] sm:text-7xl lg:text-[84px]">Less chasing.<br /><span className="text-[#789387]">More knowing.</span></h2><p className="mt-7 max-w-md text-[15px] leading-7 text-[#64756b]">Stop piecing together ministry from chats, paper files and scattered spreadsheets. Scribe Log makes the record visible.</p></div><div className="border-t border-[#b9c6be]">{modules.map(({ number, icon: Icon, title, note }) => <div key={title} className="group grid grid-cols-[42px_1fr_auto] items-center gap-3 border-b border-[#b9c6be] py-6 transition hover:bg-[#e4ebe5] sm:grid-cols-[70px_1fr_1fr_auto] sm:gap-6 sm:px-4 sm:py-8"><div className="text-[10px] font-black tracking-[0.16em] text-[#87978e]">{number}</div><div className="flex items-center gap-4"><span className="grid size-11 place-items-center rounded-full border border-[#9db0a5] text-[#26705a] transition group-hover:bg-[#173f35] group-hover:text-white"><Icon className="size-5" /></span><span className="text-2xl font-black uppercase tracking-[-0.04em] sm:text-4xl">{title}</span></div><div className="hidden text-sm text-[#718078] sm:block">{note}</div><ChevronRight className="size-5 text-[#75877d] transition group-hover:translate-x-2 group-hover:text-[#173f35]" /></div>)}</div></div></div></section>
 
-        <section id="records" className="relative overflow-hidden bg-[#d6ad58] text-[#10251c]"><div className="absolute inset-0 opacity-[0.1] [background-image:radial-gradient(#10251c_1px,transparent_1px)] [background-size:18px_18px]" /><div className="relative mx-auto max-w-[1460px] px-5 py-16 sm:px-9 lg:px-12 lg:py-24"><div className="mb-12 flex flex-col justify-between gap-6 sm:flex-row sm:items-end"><div><div className="text-[10px] font-black uppercase tracking-[0.2em]">The command view</div><h2 className="mt-4 max-w-4xl text-5xl font-black uppercase leading-[0.86] tracking-[-0.07em] sm:text-7xl lg:text-[104px]">Know what is<br />happening now.</h2></div><p className="max-w-xs text-sm leading-6 text-[#263e32]/70">An operational view shaped by the original Scribe Log dashboard—accounts, quick logs, events, reports and leadership.</p></div><ProductStage /></div></section>
+        <section id="records" className="relative overflow-hidden bg-[#d6ad58] text-[#10251c]"><div className="absolute inset-0 opacity-[0.1] [background-image:radial-gradient(#10251c_1px,transparent_1px)] [background-size:18px_18px]" /><div className="relative mx-auto max-w-[1460px] px-5 py-16 sm:px-9 lg:px-12 lg:py-24"><div className="mb-12 flex flex-col justify-between gap-6 sm:flex-row sm:items-end"><div><div className="text-[10px] font-black uppercase tracking-[0.2em]">The command view</div><h2 className="mt-4 max-w-4xl text-5xl font-black uppercase leading-[0.86] tracking-[-0.07em] sm:text-7xl lg:text-[104px]">Know what is<br />happening now.</h2></div><p className="max-w-xs text-sm leading-6 text-[#263e32]/70">The real Scribe Log dashboard—people, church units, attendance, finance, quick logs and reporting in one operational view.</p></div><ProductStage /></div></section>
 
         <section id="structure" className="bg-[#081510] text-white"><div className="mx-auto max-w-[1460px] px-5 py-20 sm:px-9 lg:px-12 lg:py-28"><div className="flex flex-col justify-between gap-8 border-b border-white/12 pb-12 lg:flex-row lg:items-end"><div><div className="flex items-center gap-3 text-[10px] font-black uppercase tracking-[0.2em] text-[#d6ad58]"><Network className="size-4" />Your structure, respected</div><h2 className="mt-5 text-5xl font-black uppercase leading-[0.88] tracking-[-0.065em] sm:text-7xl lg:text-[96px]">Four levels.<br /><span className="text-white/30">One truth.</span></h2></div><p className="max-w-md text-[15px] leading-7 text-white/48">Every leader sees what belongs to their role. Every unit keeps its identity. Every report rolls upward without losing the local story.</p></div><div className="grid divide-y divide-white/12 border-b border-white/12 sm:grid-cols-4 sm:divide-x sm:divide-y-0">{hierarchy.map((item, index) => <div key={item} className="group relative min-h-[260px] p-6 transition hover:bg-white/[0.04] sm:min-h-[360px] sm:p-7"><div className="flex items-center justify-between"><span className="text-[10px] font-black tracking-[0.18em] text-white/28">0{index + 1}</span>{index < 3 && <ChevronRight className="size-4 text-[#d6ad58] sm:hidden" />}</div><div className="absolute bottom-7 left-6 right-6 sm:left-7"><Landmark className="mb-5 size-6 text-[#d6ad58] opacity-60 transition group-hover:opacity-100" /><div className="text-3xl font-black tracking-[-0.05em] sm:text-[42px]">{item}</div><div className="mt-3 h-px w-0 bg-[#d6ad58] transition-all duration-500 group-hover:w-full" /></div></div>)}</div></div></section>
 
@@ -141,26 +141,26 @@ function Seal() {
 
 function ProductStage() {
   return (
-    <div className="relative overflow-hidden rounded-[18px] bg-[#10251c] p-2 shadow-[0_40px_100px_rgba(31,44,36,.3)] sm:rounded-[28px] sm:p-3">
-      <div className="overflow-hidden rounded-[12px] bg-[#f7f8f4] sm:rounded-[20px]">
-        <div className="flex items-center justify-between bg-[#173f35] px-4 py-3 text-white sm:px-6 sm:py-4">
-          <div className="flex items-center gap-3"><ScribeMark inverse className="size-10 shrink-0" /><div><div className="text-xs font-extrabold">Ondo Field</div><div className="text-[8px] uppercase tracking-[0.12em] text-white/40">Command workspace</div></div></div>
-          <div className="hidden gap-6 text-[9px] font-bold uppercase tracking-[0.12em] text-white/45 sm:flex"><span>Overview</span><span>People</span><span>Finance</span><span>Records</span></div>
-          <span className="size-7 rounded-full bg-[#d6ad58]" />
-        </div>
-        <div className="grid min-h-[390px] grid-cols-[64px_1fr] sm:min-h-[510px] sm:grid-cols-[180px_1fr]">
-          <div className="border-r border-[#dfe5df] bg-[#edf1eb] p-2 sm:p-4"><div className="space-y-2">{['Overview','Organisation','People','Attendance','Finance','Assets','Meetings','Records'].map((item,index)=><div key={item} className={`rounded-lg px-2 py-2.5 text-[7px] font-bold sm:px-3 sm:text-[10px] ${index===0?'bg-[#173f35] text-white':'text-[#79877e]'}`}>{item}</div>)}</div></div>
-          <div className="min-w-0 p-3 sm:p-7">
-            <div className="flex items-start justify-between"><div><div className="text-[8px] font-bold uppercase tracking-[0.14em] text-[#849087] sm:text-[10px]">Wednesday, 9 December</div><div className="mt-1 text-lg font-black tracking-[-0.04em] text-[#173f35] sm:text-3xl">Good morning, Samuel.</div></div><div className="rounded-full bg-[#d6ad58] px-3 py-2 text-[7px] font-black uppercase tracking-[0.1em] sm:px-4 sm:text-[9px]">+ Create record</div></div>
-            <div className="mt-5 grid grid-cols-3 gap-2 sm:mt-8 sm:gap-4">{[['₦2.4m','Accounts'],['2,184','Members'],['24','Reports']].map(([value,label])=><div key={label} className="border-t-2 border-[#173f35] bg-white p-3 shadow-sm sm:p-5"><div className="text-lg font-black tracking-[-0.05em] text-[#173f35] sm:text-3xl">{value}</div><div className="mt-2 text-[7px] font-bold uppercase tracking-[0.12em] text-[#8a968f] sm:text-[9px]">{label}</div></div>)}</div>
-            <div className="mt-3 grid grid-cols-[1.35fr_.65fr] gap-2 sm:mt-4 sm:gap-4">
-              <div className="bg-white p-3 shadow-sm sm:p-5"><div className="flex justify-between text-[8px] font-bold uppercase tracking-[0.1em] text-[#627268] sm:text-[10px]"><span>Financial activity</span><span className="text-[#26705a]">2026</span></div><div className="mt-5 flex h-24 items-end gap-1.5 sm:h-40 sm:gap-2">{[34,54,42,68,48,76,63,88,72,95,82,100].map((height,index)=><span key={index} className={`flex-1 ${index>9?'bg-[#d6ad58]':'bg-[#b8d2c5]'}`} style={{height:`${height}%`}} />)}</div></div>
-              <div className="bg-[#dfeae3] p-3 sm:p-5"><div className="text-[8px] font-bold uppercase tracking-[0.1em] text-[#42594d] sm:text-[10px]">Quick logs</div><div className="mt-4 grid gap-2">{['Income','Expense','Journal','Register'].map(item=><div key={item} className="flex items-center justify-between border-b border-[#b8cbc0] pb-2 text-[7px] font-bold uppercase text-[#63766b] sm:text-[9px]"><span>{item}</span><ChevronRight className="size-3" /></div>)}</div></div>
-            </div>
-          </div>
+    <Link
+      to="/dashboard"
+      aria-label="Open the live Scribe Log dashboard"
+      className="group relative block overflow-hidden rounded-[18px] bg-[#10251c] p-2 shadow-[0_40px_100px_rgba(31,44,36,.3)] sm:rounded-[28px] sm:p-3"
+    >
+      <div className="relative overflow-hidden rounded-[12px] bg-[#f7f8f4] sm:rounded-[20px]">
+        <img
+          src="/dashboard-preview.jpg"
+          alt="The Scribe Log dashboard showing church overview metrics, quick logs, membership growth and organisation data"
+          width="1425"
+          height="891"
+          loading="lazy"
+          className="block aspect-[8/5] w-full object-cover object-top transition duration-700 ease-out group-hover:scale-[1.01]"
+        />
+        <div className="pointer-events-none absolute inset-0 ring-1 ring-inset ring-black/10" />
+        <div className="absolute bottom-3 right-3 flex items-center gap-3 rounded-full bg-[#10251c]/95 py-2 pl-4 pr-2 text-white shadow-2xl backdrop-blur sm:bottom-5 sm:right-5 sm:py-3 sm:pl-5 sm:pr-3">
+          <span className="text-[8px] font-black uppercase tracking-[0.14em] sm:text-[10px]">Open live dashboard</span>
+          <span className="grid size-7 place-items-center rounded-full bg-[#d6ad58] text-[#10251c] sm:size-9"><ArrowRight className="size-3.5 transition group-hover:translate-x-0.5 sm:size-4" /></span>
         </div>
       </div>
-      <div className="absolute bottom-5 right-5 hidden items-center gap-3 rounded-full bg-white px-4 py-3 shadow-2xl sm:flex"><span className="grid size-9 place-items-center rounded-full bg-[#dfece5] text-[#26705a]"><FileCheck2 className="size-4" /></span><div><div className="text-[9px] font-black uppercase tracking-[0.08em]">Records synced</div><div className="text-[8px] text-[#87938c]">Across 18 assemblies</div></div></div>
-    </div>
+    </Link>
   );
 }
