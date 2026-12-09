@@ -31,7 +31,7 @@ export function LoginPage() {
               <p className="mt-2 max-w-sm text-sm leading-6 text-[#738078]">Sign in to manage your church records, people, finances and ministry operations.</p>
             </div>
 
-            <form onSubmit={(event) => { event.preventDefault(); window.location.assign("/"); }} className="space-y-4">
+            <form onSubmit={(event) => { event.preventDefault(); window.location.assign("/dashboard"); }} className="space-y-4">
               <LoginField label="Email or username" icon={Mail} type="email" value={email} onChange={setEmail} placeholder="admin@church.org" autoComplete="username" />
               <div className="block">
                 <label htmlFor="login-password" className="mb-1.5 block text-xs font-bold text-[#4f5e56]">Password</label>
