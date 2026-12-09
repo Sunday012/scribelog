@@ -18,9 +18,9 @@ export function LandingPage() {
       <header className="relative z-30 bg-[#07130f] text-white">
         <div className="mx-auto flex h-[78px] max-w-[1460px] items-center justify-between px-5 sm:px-9 lg:px-12">
           <Link to="/" aria-label="Scribe Log home" className="flex items-center gap-3"><BrandMark /><div className="text-[17px] font-extrabold tracking-[-0.03em]">Scribe Log</div></Link>
-          <nav className="hidden items-center gap-10 text-[11px] font-bold uppercase tracking-[0.14em] text-white/58 md:flex" aria-label="Main navigation"><a href="#system" className="transition hover:text-white">The system</a><a href="#structure" className="transition hover:text-white">Church structure</a><a href="#records" className="transition hover:text-white">Records</a></nav>
-          <div className="hidden items-center gap-5 sm:flex"><Link to="/login" className="text-[11px] font-bold uppercase tracking-[0.12em] text-white/70 transition hover:text-white">Sign in</Link><Link to="/login" className="group flex h-11 items-center gap-3 rounded-full bg-[#d6ad58] px-5 text-[11px] font-black uppercase tracking-[0.1em] text-[#173f35] transition hover:bg-[#ebca82]">Open workspace <ArrowRight className="size-4 transition group-hover:translate-x-1" /></Link></div>
-          <Link to="/login" aria-label="Open sign in" className="grid size-10 place-items-center rounded-full border border-white/20 sm:hidden"><Menu className="size-5" /></Link>
+          <nav className="hidden items-center gap-10 text-[11px] font-bold uppercase tracking-[0.14em] text-white/58 lg:flex" aria-label="Main navigation"><a href="#system" className="transition hover:text-white">The system</a><a href="#structure" className="transition hover:text-white">Church structure</a><a href="#records" className="transition hover:text-white">Records</a></nav>
+          <div className="hidden items-center gap-5 lg:flex"><Link to="/login" className="text-[11px] font-bold uppercase tracking-[0.12em] text-white/70 transition hover:text-white">Sign in</Link><Link to="/login" className="group flex h-11 items-center gap-3 rounded-full bg-[#d6ad58] px-5 text-[11px] font-black uppercase tracking-[0.1em] text-[#173f35] transition hover:bg-[#ebca82]">Open workspace <ArrowRight className="size-4 transition group-hover:translate-x-1" /></Link></div>
+          <Link to="/login" aria-label="Open sign in" className="grid size-10 place-items-center rounded-full border border-white/20 lg:hidden"><Menu className="size-5" /></Link>
         </div>
       </header>
 
