@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { WorkspaceLevel } from "@/lib/data";
 import { seedAuditEntries, seedModuleRecords, type AuditEntry, type ModuleRecord } from "@/lib/workflows";
+import { syncModuleRecord, syncRecordStatus } from "@/lib/supabase";
 
 export type Accent = "forest" | "indigo" | "terracotta" | "plum";
 
@@ -22,7 +23,7 @@ interface AppState {
 
 export const useAppStore = create<AppState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       activePage: "Overview",
       accent: "forest",
       workspace: { name: "Ondo Field", level: "Field", code: "FAC-OD-1074" },
@@ -52,9 +53,11 @@ export const useAppStore = create<AppState>()(
             occurredAt: created.createdAt,
           }, ...state.auditEntries],
         }));
+        void syncModuleRecord(created, get().workspace.code);
         return created;
       },
-      updateRecordStatus: (id, status) => set((state) => {
+      updateRecordStatus: (id, status) => {
+        set((state) => {
         const target = state.moduleRecords.find((record) => record.id === id);
         if (!target) return state;
         const now = new Date().toISOString();
@@ -69,7 +72,9 @@ export const useAppStore = create<AppState>()(
             occurredAt: now,
           }, ...state.auditEntries],
         };
-      }),
+        });
+        void syncRecordStatus(id, status);
+      },
     }),
     { name: "scribe-log-preferences", partialize: ({ activePage, accent, workspace, moduleRecords, auditEntries }) => ({ activePage, accent, workspace, moduleRecords, auditEntries }) },
   ),

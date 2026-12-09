@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ArrowRight, Check, Eye, EyeOff, KeyRound, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
 import { Button } from "./ui/button";
 import { ScribeMark } from "./brand-mark";
+import { isSupabaseConfigured, sendPasswordRecovery, signInWithSupabase } from "@/lib/supabase";
 
 export function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
@@ -9,11 +10,43 @@ export function LoginPage() {
   const [password, setPassword] = useState("");
   const [fac, setFac] = useState("");
   const [recoverySent, setRecoverySent] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [authError, setAuthError] = useState("");
 
   const useDemoAccess = () => {
     setEmail("admin@scribelog.church");
     setPassword("scribelog");
     setFac("FAC-OD-1074");
+  };
+
+  const signIn = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSubmitting(true);
+    setAuthError("");
+    try {
+      const result = await signInWithSupabase(email, password);
+      if (result.error) {
+        setAuthError(result.error.message);
+        return;
+      }
+      window.location.assign("/dashboard");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const recoverPassword = async () => {
+    setAuthError("");
+    if (!email) {
+      setAuthError("Enter your email address first.");
+      return;
+    }
+    const result = await sendPasswordRecovery(email);
+    if (result.error) {
+      setAuthError(result.error.message);
+      return;
+    }
+    setRecoverySent(true);
   };
 
   return (
@@ -32,7 +65,7 @@ export function LoginPage() {
               <p className="mt-2 max-w-sm text-sm leading-6 text-[#738078]">Sign in to manage your church records, people, finances and ministry operations.</p>
             </div>
 
-            <form onSubmit={(event) => { event.preventDefault(); window.location.assign("/dashboard"); }} className="space-y-4">
+            <form onSubmit={signIn} className="space-y-4">
               <LoginField label="Email or username" icon={Mail} type="email" value={email} onChange={setEmail} placeholder="admin@church.org" autoComplete="username" />
               <div className="block">
                 <label htmlFor="login-password" className="mb-1.5 block text-xs font-bold text-[#4f5e56]">Password</label>
@@ -42,11 +75,12 @@ export function LoginPage() {
 
               <div className="flex items-center justify-between gap-3 py-1">
                 <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[#68766e]"><input type="checkbox" defaultChecked className="size-4 rounded accent-[var(--brand)]" />Keep me signed in</label>
-                <button type="button" onClick={() => setRecoverySent(true)} className="text-xs font-bold text-[var(--brand)] hover:underline">Forgot password?</button>
+                <button type="button" onClick={recoverPassword} className="text-xs font-bold text-[var(--brand)] hover:underline">Forgot password?</button>
               </div>
-              {recoverySent && <div role="status" className="flex items-start gap-2 rounded-xl bg-[var(--brand-soft)] px-3 py-2.5 text-xs leading-5 text-[var(--brand)]"><Check className="mt-0.5 size-4 shrink-0" />Recovery instructions will be sent after your email is verified.</div>}
+              {recoverySent && <div role="status" className="flex items-start gap-2 rounded-xl bg-[var(--brand-soft)] px-3 py-2.5 text-xs leading-5 text-[var(--brand)]"><Check className="mt-0.5 size-4 shrink-0" />{isSupabaseConfigured ? "Recovery instructions have been sent to your email." : "Recovery is ready and will send after Supabase is connected."}</div>}
+              {authError && <div role="alert" className="rounded-xl bg-[#f8e9e6] px-3 py-2.5 text-xs leading-5 text-[#a44e40]">{authError}</div>}
 
-              <Button type="submit" className="h-12 w-full text-[15px]">Sign in to Scribe Log <ArrowRight className="size-4" /></Button>
+              <Button type="submit" disabled={submitting} className="h-12 w-full text-[15px]">{submitting ? "Signing in…" : "Sign in to Scribe Log"} {!submitting && <ArrowRight className="size-4" />}</Button>
               <button type="button" onClick={useDemoAccess} className="w-full rounded-xl border border-[#d8e0da] bg-white py-3 text-sm font-semibold text-[#4c5b53] transition hover:border-[var(--brand)]/35 hover:bg-[var(--brand-soft)] hover:text-[var(--brand)]">Use demo access</button>
             </form>
 
