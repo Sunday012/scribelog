@@ -26,15 +26,56 @@ export function LandingPage() {
 
       <main>
         <section className="relative min-h-[calc(100svh-110px)] overflow-hidden bg-[#07130f] text-white">
-          <div className="pointer-events-none absolute inset-0"><div className="absolute left-1/2 top-[43%] size-[42vw] min-h-[430px] min-w-[430px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#d6ad58]/20" /><div className="absolute left-1/2 top-[43%] size-[31vw] min-h-[320px] min-w-[320px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/10" /><div className="absolute left-1/2 top-[43%] size-[18vw] min-h-[200px] min-w-[200px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#174b3b] blur-3xl" /><div className="absolute inset-0 opacity-[0.055] [background-image:linear-gradient(rgba(255,255,255,.45)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.45)_1px,transparent_1px)] [background-size:72px_72px]" /><div className="absolute -left-32 bottom-[-180px] size-[520px] rounded-full bg-[#103c2f] blur-[100px]" /></div>
+          <div className="pointer-events-none absolute inset-0">
+            <div className="absolute inset-0 opacity-[0.05] [background-image:linear-gradient(rgba(255,255,255,.45)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.45)_1px,transparent_1px)] [background-size:72px_72px]" />
+            <div className="absolute -left-48 bottom-[-220px] size-[620px] rounded-full bg-[#145541] blur-[120px]" />
+            <div className="absolute right-[5%] top-[18%] hidden size-[460px] rounded-full bg-[#174b3b]/35 blur-[100px] lg:block" />
+          </div>
+
           <div className="relative mx-auto flex min-h-[calc(100svh-110px)] max-w-[1460px] flex-col px-5 pb-6 pt-10 sm:px-9 lg:px-12 lg:pt-6">
-            <div className="flex items-center justify-between text-[9px] font-bold uppercase tracking-[0.2em] text-white/35"><span>Church administration / reimagined</span><span className="hidden sm:block">Field · Area · District · Assembly</span></div>
-            <div className="relative flex flex-1 flex-col justify-center py-12 lg:py-6">
-              <div className="relative z-10"><div className="mb-5 flex items-center gap-3 text-[10px] font-black uppercase tracking-[0.22em] text-[#d6ad58]"><span className="h-px w-10 bg-[#d6ad58]" />One connected record</div><h1 className="max-w-[1250px] text-[16vw] font-black uppercase leading-[0.76] tracking-[-0.085em] sm:text-[12vw] lg:text-[9.5vw] xl:text-[138px]">Church work,<br /><span className="relative ml-[8vw] text-[#d7e4dc] lg:ml-[14vw]">clearly kept.</span></h1></div>
-              <div className="relative z-20 mt-9 flex flex-col gap-7 sm:ml-auto sm:mt-8 sm:w-[420px] lg:mr-[6vw]"><p className="text-[15px] leading-7 text-white/58 sm:text-[17px]">One living system for your people, finances, ministry, assets and institutional memory.</p><div className="flex flex-wrap items-center gap-3"><Link to="/login" className="group flex h-13 items-center gap-4 rounded-full bg-[#d6ad58] px-6 text-[11px] font-black uppercase tracking-[0.13em] text-[#10251c] transition hover:bg-[#ebca82]">Start the record <ArrowRight className="size-4 transition group-hover:translate-x-1" /></Link><Link to="/dashboard" className="flex h-13 items-center gap-3 rounded-full border border-white/18 px-6 text-[11px] font-black uppercase tracking-[0.13em] text-white transition hover:bg-white hover:text-[#10251c]">See it working</Link></div></div>
-              <div className="pointer-events-none absolute left-[57%] top-[44%] hidden -translate-x-1/2 -translate-y-1/2 lg:block"><Seal /></div>
+            <div className="flex items-center justify-between text-[9px] font-bold uppercase tracking-[0.2em] text-white/35">
+              <span>Church administration / reimagined</span>
+              <span className="hidden sm:block">Field · Area · District · Assembly</span>
             </div>
-            <div className="grid border-t border-white/12 sm:grid-cols-[1fr_auto] sm:items-end"><div className="grid grid-cols-3 divide-x divide-white/12 py-5 sm:max-w-[640px]">{[['18','Assemblies'],['2,184','People'],['1','Faithful record']].map(([value,label]) => <div key={label} className="px-3 first:pl-0 sm:px-7"><div className="text-2xl font-black tracking-[-0.05em] text-white sm:text-4xl">{value}</div><div className="mt-1 text-[8px] font-bold uppercase tracking-[0.16em] text-white/35 sm:text-[9px]">{label}</div></div>)}</div><a href="#system" className="hidden items-center gap-3 pb-6 text-[9px] font-bold uppercase tracking-[0.17em] text-white/40 transition hover:text-white sm:flex">Scroll to discover <span className="grid size-8 place-items-center rounded-full border border-white/18"><ArrowDown className="size-3.5" /></span></a></div>
+
+            <div className="grid flex-1 items-center gap-10 py-12 lg:grid-cols-[1.08fr_.92fr] lg:gap-6 lg:py-10">
+              <div className="relative z-10">
+                <div className="mb-6 flex items-center gap-3 text-[10px] font-black uppercase tracking-[0.22em] text-[#d6ad58]">
+                  <span className="h-px w-10 bg-[#d6ad58]" />One connected record
+                </div>
+                <h1 className="max-w-[780px] text-[16vw] font-black uppercase leading-[0.8] tracking-[-0.075em] sm:text-[11vw] lg:text-[clamp(74px,6.2vw,108px)]">
+                  Church work,<br />
+                  <span className="text-[#d7e4dc]">clearly kept.</span>
+                </h1>
+                <p className="mt-8 max-w-[520px] text-[15px] leading-7 text-white/58 sm:text-[17px]">
+                  One living system for your people, finances, ministry, assets and institutional memory.
+                </p>
+                <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                  <Link to="/login" className="group flex h-13 w-fit items-center gap-4 rounded-full bg-[#d6ad58] px-6 text-[11px] font-black uppercase tracking-[0.13em] text-[#10251c] transition hover:bg-[#ebca82]">
+                    Start the record <ArrowRight className="size-4 transition group-hover:translate-x-1" />
+                  </Link>
+                  <Link to="/dashboard" className="flex h-13 w-fit items-center gap-3 rounded-full border border-white/18 px-6 text-[11px] font-black uppercase tracking-[0.13em] text-white transition hover:bg-white hover:text-[#10251c]">
+                    See it working
+                  </Link>
+                </div>
+              </div>
+
+              <HeroOrbit />
+            </div>
+
+            <div className="grid border-t border-white/12 sm:grid-cols-[1fr_auto] sm:items-end">
+              <div className="grid grid-cols-3 divide-x divide-white/12 py-5 sm:max-w-[640px]">
+                {[["18", "Assemblies"], ["2,184", "People"], ["1", "Faithful record"]].map(([value, label]) => (
+                  <div key={label} className="px-3 first:pl-0 sm:px-7">
+                    <div className="text-2xl font-black tracking-[-0.05em] text-white sm:text-4xl">{value}</div>
+                    <div className="mt-1 text-[8px] font-bold uppercase tracking-[0.16em] text-white/35 sm:text-[9px]">{label}</div>
+                  </div>
+                ))}
+              </div>
+              <a href="#system" className="hidden items-center gap-3 pb-6 text-[9px] font-bold uppercase tracking-[0.17em] text-white/40 transition hover:text-white sm:flex">
+                Scroll to discover <span className="grid size-8 place-items-center rounded-full border border-white/18"><ArrowDown className="size-3.5" /></span>
+              </a>
+            </div>
           </div>
         </section>
 
@@ -52,7 +93,50 @@ export function LandingPage() {
   );
 }
 
-function Seal() { return <div className="relative grid size-[250px] place-items-center rounded-full border border-[#d6ad58]/35 bg-[#0b2119]/70 shadow-[0_0_100px_rgba(38,112,90,.25)] backdrop-blur-sm"><div className="absolute inset-4 rounded-full border border-dashed border-white/15" /><div className="absolute inset-10 rounded-full border border-white/10" /><div className="text-center"><div className="text-[90px] font-black italic leading-none tracking-[-0.13em] text-white">S</div><div className="mt-3 text-[8px] font-black uppercase tracking-[0.3em] text-[#d6ad58]">Faithfully kept</div></div></div>; }
+function HeroOrbit() {
+  const levels = [
+    { label: "Field", position: "left-[3%] top-[20%]" },
+    { label: "Area", position: "right-[2%] top-[28%]" },
+    { label: "District", position: "bottom-[18%] left-[2%]" },
+    { label: "Assembly", position: "bottom-[8%] right-[8%]" },
+  ];
+
+  return (
+    <div className="relative hidden min-h-[520px] items-center justify-center lg:flex">
+      <div className="relative size-[min(38vw,560px)] rounded-full border border-[#d6ad58]/25">
+        <div className="absolute inset-[12%] rounded-full border border-white/12" />
+        <div className="absolute inset-[27%] rounded-full border border-dashed border-[#d6ad58]/25" />
+        <div className="absolute left-1/2 top-0 h-full w-px bg-white/[0.06]" />
+        <div className="absolute left-0 top-1/2 h-px w-full bg-white/[0.06]" />
+        <div className="absolute inset-[18%] rounded-full bg-[#1b6049]/25 blur-3xl" />
+        <div className="absolute inset-0 grid place-items-center"><Seal /></div>
+
+        {levels.map(({ label, position }, index) => (
+          <div key={label} className={`absolute ${position} flex items-center gap-3 rounded-full border border-white/12 bg-[#0b1d16]/90 py-2.5 pl-3 pr-5 shadow-2xl backdrop-blur-md`}>
+            <span className="grid size-8 place-items-center rounded-full bg-[#d6ad58] text-[9px] font-black text-[#10251c]">0{index + 1}</span>
+            <span className="text-[9px] font-black uppercase tracking-[0.16em] text-white/72">{label}</span>
+          </div>
+        ))}
+      </div>
+      <div className="absolute bottom-6 right-0 max-w-[220px] border-l border-[#d6ad58]/50 pl-4 text-[10px] font-bold uppercase leading-5 tracking-[0.13em] text-white/38">
+        Every level connected.<br />Every record in context.
+      </div>
+    </div>
+  );
+}
+
+function Seal() {
+  return (
+    <div className="relative grid size-[220px] place-items-center rounded-full border border-[#d6ad58]/35 bg-[#0b2119]/75 shadow-[0_0_100px_rgba(38,112,90,.25)] backdrop-blur-sm">
+      <div className="absolute inset-4 rounded-full border border-dashed border-white/15" />
+      <div className="absolute inset-10 rounded-full border border-white/10" />
+      <div className="text-center">
+        <div className="text-[78px] font-black italic leading-none tracking-[-0.13em] text-white">S</div>
+        <div className="mt-3 text-[8px] font-black uppercase tracking-[0.3em] text-[#d6ad58]">Faithfully kept</div>
+      </div>
+    </div>
+  );
+}
 
 function ProductStage() {
   return (
