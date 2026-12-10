@@ -66,6 +66,7 @@ export async function syncModuleRecord(record: ModuleRecord, workspaceCode: stri
     status: record.status,
     record_date: record.date,
     details: record.detail,
+    metadata: record.fields ?? {},
     attachment_path: record.attachment ?? null,
     created_at: record.createdAt,
     updated_at: new Date().toISOString(),

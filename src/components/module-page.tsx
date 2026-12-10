@@ -37,14 +37,14 @@ export function ModulePage({ page, onCreate: _onCreate }: { page: string; onCrea
 
   const selected = workflows.find((workflow) => workflow.id === activeWorkflow) ?? workflows[0];
   const records = useMemo(() => moduleRecords.filter((record) => {
-    const haystack = `${record.title} ${record.reference} ${record.unit} ${record.detail}`.toLowerCase();
+    const haystack = `${record.title} ${record.reference} ${record.unit} ${record.detail} ${Object.values(record.fields ?? {}).join(" ")}`.toLowerCase();
     const inScope = workspace.level === "Field" || record.unit === workspace.name || record.unit === "All assemblies";
     return inScope && record.page === page && (!selected || record.workflow === selected.id) && haystack.includes(query.toLowerCase());
   }), [moduleRecords, page, query, selected, workspace.level, workspace.name]);
 
   const exportRows = () => {
-    const values = records.map((record) => [record.reference, record.title, record.unit, record.status, record.date, record.detail]);
-    const csv = [["Reference", "Title", "Unit", "Status", "Date", "Details"], ...values].map((row) => row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(",")).join("\n");
+    const values = records.map((record) => [record.reference, record.title, record.unit, record.status, record.date, record.detail, Object.entries(record.fields ?? {}).map(([label, value]) => `${label}: ${value}`).join("; ")]);
+    const csv = [["Reference", "Title", "Unit", "Status", "Date", "Details", "Structured fields"], ...values].map((row) => row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(",")).join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const anchor = document.createElement("a");
     anchor.href = url;
@@ -91,14 +91,64 @@ function RecordList({ records, onApprove, onDownload }: { records: ModuleRecord[
 }
 
 function RecordDialog({ open, onOpenChange, page, workspace, workspaceCode, workflows, initialWorkflow, onSave }: { open: boolean; onOpenChange: (open: boolean) => void; page: string; workspace: string; workspaceCode: string; workflows: WorkflowDefinition[]; initialWorkflow: string; onSave: (record: Omit<ModuleRecord, "id" | "reference" | "createdAt">) => ModuleRecord }) {
-  const [title, setTitle] = useState(""); const [workflow, setWorkflow] = useState(initialWorkflow); const [status, setStatus] = useState<RecordStatus>("Draft"); const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10)); const [detail, setDetail] = useState(""); const [file, setFile] = useState<File | null>(null);
-  const submit = (event: React.FormEvent) => { event.preventDefault(); const created = onSave({ page, workflow, title, unit: workspace, status, date, detail, attachment: file?.name }); if (file) void uploadRecordAttachment(file, workspaceCode, created.id); setTitle(""); setDetail(""); setFile(null); setStatus("Draft"); };
+  const [title, setTitle] = useState("");
+  const [workflow, setWorkflow] = useState(initialWorkflow);
+  const [status, setStatus] = useState<RecordStatus>("Draft");
+  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [detail, setDetail] = useState("");
+  const [commissioner, setCommissioner] = useState("");
+  const [hqAddress, setHqAddress] = useState("");
+  const [stateName, setStateName] = useState("");
+  const [postalCode, setPostalCode] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const isHeadquarters = page === "Organisation" && workflow === "hq";
+
+  const reset = () => {
+    setTitle(""); setDetail(""); setCommissioner(""); setHqAddress(""); setStateName(""); setPostalCode(""); setFile(null); setStatus("Draft");
+  };
+
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault();
+    const hqFields = isHeadquarters ? {
+      Name: title,
+      "Date of Creation": date,
+      "Name of Commissioner": commissioner,
+      "HQ Address": hqAddress,
+      State: stateName,
+      "Portal Code": postalCode,
+    } : undefined;
+    const resolvedDetail = isHeadquarters
+      ? `Commissioner: ${commissioner} · ${hqAddress}, ${stateName} · ${postalCode}`
+      : detail;
+    const created = onSave({
+      page,
+      workflow,
+      title,
+      unit: workspace,
+      status: isHeadquarters ? "Active" : status,
+      date,
+      detail: resolvedDetail,
+      fields: hqFields,
+      attachment: file?.name,
+    });
+    if (file) void uploadRecordAttachment(file, workspaceCode, created.id);
+    reset();
+  };
+
+  if (isHeadquarters) {
+  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl"><DialogHeader title="Create headquarters" description="Add the official general and location information for this headquarters." /><form onSubmit={submit} className="space-y-6"><FormSection number="1" title="General information"><FormField label="Name" value={title} onChange={setTitle} placeholder="e.g. Ondo Field Headquarters" required /><div className="grid gap-4 sm:grid-cols-2"><FormField label="Date of Creation" type="date" value={date} onChange={setDate} required /><FormField label="Name of Commissioner" value={commissioner} onChange={setCommissioner} placeholder="Enter commissioner’s full name" required /></div></FormSection><FormSection number="2" title="Location information"><FormField label="HQ Address" value={hqAddress} onChange={setHqAddress} placeholder="Street and town" required /><div className="grid gap-4 sm:grid-cols-2"><FormField label="State" value={stateName} onChange={setStateName} placeholder="e.g. Ondo" required /><FormField label="Portal Code" value={postalCode} onChange={setPostalCode} placeholder="Enter portal code" required /></div></FormSection><div className="rounded-xl bg-[var(--brand-soft)] px-4 py-3 text-xs leading-5 text-[var(--brand)]">This creates an active headquarters profile in <strong>{workspace}</strong>. It remains searchable, auditable and available in branded PDF reports.</div><div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={() => onOpenChange(false)}><X className="size-4" />Cancel</Button><Button type="submit"><Check className="size-4" />Create headquarters</Button></div></form></DialogContent></Dialog>;
+  }
+
   return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl"><DialogHeader title={`New ${page.toLowerCase()} record`} description="Create the record now. When Supabase is configured, data and attachments sync securely to the church workspace." /><form onSubmit={submit} className="space-y-4"><FormField label="Name or title" value={title} onChange={setTitle} placeholder="Enter the record title" required /><div className="grid gap-4 sm:grid-cols-2"><SelectField label="Workflow" value={workflow} onChange={setWorkflow} options={workflows.map((item) => ({ value: item.id, label: item.label }))} /><SelectField label="Status" value={status} onChange={(value) => setStatus(value as RecordStatus)} options={statuses.map((item) => ({ value: item, label: item }))} /></div><div className="grid gap-4 sm:grid-cols-2"><FormField label="Date" type="date" value={date} onChange={setDate} required /><label className="block"><span className="mb-1.5 block text-xs font-bold text-[#526059]">Church unit</span><input value={workspace} disabled className="h-11 w-full rounded-xl border border-[#d9e0db] bg-[#f1f4f1] px-3.5 text-sm text-[#7e8983]" /></label></div><label className="block"><span className="mb-1.5 block text-xs font-bold text-[#526059]">Details</span><textarea value={detail} onChange={(event) => setDetail(event.target.value)} required rows={4} placeholder="Add details needed for review and reporting" className="w-full resize-none rounded-xl border border-[#d9e0db] bg-[#fafbfa] px-3.5 py-3 text-sm outline-none focus:border-[var(--brand)] focus:ring-4 focus:ring-[var(--brand)]/10" /></label><label className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-[#cbd5ce] bg-[#f8faf8] p-4 hover:border-[var(--brand)]"><span className="grid size-10 place-items-center rounded-xl bg-white text-[var(--brand)] shadow-sm"><Paperclip className="size-[18px]" /></span><span className="min-w-0 flex-1"><span className="block text-xs font-bold text-[#526059]">Attach document, image or audio</span><span className="mt-0.5 block truncate text-[11px] text-[#8a958f]">{file?.name || "Ready for secure cloud storage"}</span></span><input type="file" className="sr-only" accept="image/*,audio/*,.pdf,.doc,.docx" onChange={(event) => setFile(event.target.files?.[0] ?? null)} /></label><div className="flex justify-end gap-2 pt-2"><Button type="button" variant="ghost" onClick={() => onOpenChange(false)}><X className="size-4" />Cancel</Button><Button type="submit"><Check className="size-4" />Save record</Button></div></form></DialogContent></Dialog>;
 }
 
 function AuditPage({ query, setQuery, entries, workspace, generatedBy }: { query: string; setQuery: (query: string) => void; entries: AuditEntry[]; workspace: WorkspaceIdentity; generatedBy: string }) {
   const filtered = entries.filter((entry) => `${entry.action} ${entry.actor} ${entry.page} ${entry.detail}`.toLowerCase().includes(query.toLowerCase()));
   return <div className="space-y-6"><section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><div className="mb-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.13em] text-[var(--brand)]"><ShieldCheck className="size-3.5" />Security & accountability</div><h2 className="font-display text-2xl font-semibold tracking-[-0.035em] text-[#17271f] sm:text-[28px]">Activity audit</h2><p className="mt-1.5 text-sm text-[#758179]">A persistent record of important changes, approvals and new entries.</p></div><Button onClick={async () => { const { downloadAuditReportPdf } = await import("@/lib/pdf"); downloadAuditReportPdf({ entries: filtered, workspace, generatedBy }); }}><FileDown className="size-4" />Download audit PDF</Button></section><section className="panel overflow-hidden"><div className="border-b border-[#e9ece9] p-4 sm:p-5"><div className="relative max-w-sm"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#99a39c]" /><input aria-label="Search audit history" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search activity..." className="h-10 w-full rounded-xl border border-[#dfe4e0] bg-[#f9faf9] pl-9 pr-3 text-sm outline-none focus:border-[var(--brand)] focus:ring-4 focus:ring-[var(--brand)]/10" /></div></div><div className="divide-y divide-[#edf0ed]">{filtered.map((entry) => <div key={entry.id} className="flex gap-4 p-4 sm:p-5"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]"><History className="size-[18px]" /></span><div className="min-w-0 flex-1"><div className="flex flex-col justify-between gap-1 sm:flex-row"><strong className="text-sm text-[#26352d]">{entry.action}</strong><time className="text-[10px] text-[#8a958f]">{new Date(entry.occurredAt).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" })}</time></div><p className="mt-1 text-xs text-[#728078]">{entry.detail}</p><div className="mt-2 flex gap-2 text-[10px] font-semibold text-[#929b95]"><span>{entry.actor}</span><span>·</span><span>{entry.page}</span></div></div></div>)}</div></section></div>;
+}
+
+function FormSection({ number, title, children }: { number: string; title: string; children: React.ReactNode }) {
+  return <fieldset className="rounded-2xl border border-[#dfe6e1] bg-[#fbfcfb] p-4 sm:p-5"><legend className="px-1"><span className="inline-flex items-center gap-2 text-sm font-bold text-[#25372e]"><span className="grid size-7 place-items-center rounded-lg bg-[var(--brand)] text-[11px] text-white">{number}</span>{title}</span></legend><div className="mt-2 grid gap-4">{children}</div></fieldset>;
 }
 
 function FormField({ label, value, onChange, type = "text", placeholder, required }: { label: string; value: string; onChange: (value: string) => void; type?: string; placeholder?: string; required?: boolean }) { return <label className="block"><span className="mb-1.5 block text-xs font-bold text-[#526059]">{label}{required && <span className="text-[#bd5b4b]"> *</span>}</span><input type={type} value={value} onChange={(event) => onChange(event.target.value)} required={required} placeholder={placeholder} className="h-11 w-full rounded-xl border border-[#d9e0db] bg-[#fafbfa] px-3.5 text-sm outline-none focus:border-[var(--brand)] focus:ring-4 focus:ring-[var(--brand)]/10" /></label>; }

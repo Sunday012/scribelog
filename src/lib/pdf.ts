@@ -219,10 +219,25 @@ export function buildSingleRecordPdf({ record, workspace, generatedBy }: SingleR
   });
   doc.setTextColor(forest); doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.text("RECORD DETAILS", 14, 113);
   doc.setDrawColor(gold); doc.setLineWidth(0.6); doc.line(14, 117, 48, 117);
-  doc.setTextColor(ink); doc.setFont("helvetica", "normal"); doc.setFontSize(10);
-  const details = doc.splitTextToSize(clean(record.detail), 174) as string[];
-  doc.text(details, 14, 127, { lineHeightFactor: 1.55 });
-  const attachmentY = Math.min(245, 132 + details.length * 6);
+  let attachmentY = 132;
+  const structuredFields = Object.entries(record.fields ?? {});
+  if (structuredFields.length) {
+    autoTable(doc, {
+      startY: 121,
+      margin: { left: 14, right: 14 },
+      body: structuredFields.map(([label, value]) => [clean(label).toUpperCase(), clean(value)]),
+      theme: "plain",
+      styles: { font: "helvetica", fontSize: 8.2, textColor: ink, cellPadding: 3.2, lineColor: line, lineWidth: { bottom: 0.15 } },
+      columnStyles: { 0: { cellWidth: 55, fontStyle: "bold", textColor: muted }, 1: { cellWidth: 127 } },
+      alternateRowStyles: { fillColor: "#f7f9f7" },
+    });
+    attachmentY = Math.min(239, ((doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 127) + 7);
+  } else {
+    doc.setTextColor(ink); doc.setFont("helvetica", "normal"); doc.setFontSize(10);
+    const details = doc.splitTextToSize(clean(record.detail), 174) as string[];
+    doc.text(details, 14, 127, { lineHeightFactor: 1.55 });
+    attachmentY = Math.min(245, 132 + details.length * 6);
+  }
   if (record.attachment) {
     doc.setFillColor("#faf7ef"); doc.roundedRect(14, attachmentY, 182, 18, 2.5, 2.5, "F");
     doc.setTextColor(muted); doc.setFont("helvetica", "bold"); doc.setFontSize(6.5); doc.text("ATTACHMENT ON RECORD", 19, attachmentY + 7);

@@ -19,6 +19,7 @@ export interface ModuleRecord {
   status: RecordStatus;
   date: string;
   detail: string;
+  fields?: Record<string, string>;
   attachment?: string;
   createdAt: string;
 }
@@ -79,8 +80,9 @@ export const moduleWorkflows: Record<string, WorkflowDefinition[]> = {
   ],
   Assets: [
     { id: "land", label: "Land", description: "Owned and rented land", levels: allLevels },
-    { id: "buildings", label: "Buildings", description: "Church and other buildings", levels: allLevels },
-    { id: "mission-houses", label: "Mission houses", description: "Mission house registry", levels: allLevels },
+    { id: "buildings", label: "Church Building", description: "Church buildings and ownership", levels: allLevels },
+    { id: "mission-houses", label: "Mission House", description: "Mission house registry", levels: allLevels },
+    { id: "other-buildings", label: "Other Buildings", description: "Offices, halls and other buildings", levels: allLevels },
     { id: "inventory", label: "Inventory", description: "Equipment and consumables", levels: ["Assembly"] },
   ],
   Meetings: [
@@ -125,7 +127,7 @@ export const seedModuleRecords: ModuleRecord[] = [
   { id: "rec-2", page: "People", workflow: "members", title: "Michael A. Osei", reference: "SL-00412", unit: "Akure Area", status: "Active", date: "2026-11-20", detail: "Area Pastor", createdAt: "2026-11-20T10:00:00.000Z" },
   { id: "rec-3", page: "Staff & roles", workflow: "leave", title: "Daniel Chukwu", reference: "LEAVE-019", unit: "Owo District", status: "On leave", date: "2026-12-06", detail: "Sabbatical leave · 30 days", createdAt: "2026-12-06T13:30:00.000Z" },
   { id: "rec-4", page: "Finance", workflow: "returns", title: "October field return", reference: "RET-2026-10", unit: "Ondo Field", status: "Approved", date: "2026-11-05", detail: "₦8,420,000 · 91% submitted", createdAt: "2026-11-05T08:15:00.000Z" },
-  { id: "rec-5", page: "Assets", workflow: "buildings", title: "Field headquarters", reference: "AST-0012", unit: "Ondo Field", status: "Active", date: "2026-10-12", detail: "Church building · Owned · Akure", createdAt: "2026-10-12T11:00:00.000Z" },
+  { id: "rec-5", page: "Assets", workflow: "buildings", title: "Field headquarters", reference: "AST-0012", unit: "Ondo Field", status: "Active", date: "2026-10-12", detail: "Church building · Owned · Akure", fields: { "Asset type": "Church Building", Ownership: "Owned", Location: "Akure" }, createdAt: "2026-10-12T11:00:00.000Z" },
   { id: "rec-6", page: "Meetings", workflow: "minutes", title: "Field council meeting", reference: "MIN-0082", unit: "Ondo Field", status: "Approved", date: "2026-12-08", detail: "12 resolutions · 24 attendees", attachment: "field-council-minutes.pdf", createdAt: "2026-12-08T16:00:00.000Z" },
   { id: "rec-7", page: "Events", workflow: "order", title: "End-of-year Thanksgiving", reference: "OOS-1209", unit: "All assemblies", status: "Draft", date: "2026-12-22", detail: "Programme order of service", createdAt: "2026-12-09T08:30:00.000Z" },
   { id: "rec-8", page: "Record book", workflow: "prophecies", title: "Field convention prophecy", reference: "PRO-0031", unit: "Ondo Field", status: "Approved", date: "2026-11-28", detail: "Text and audio record", attachment: "convention-prophecy.mp3", createdAt: "2026-11-28T14:00:00.000Z" },
