@@ -234,7 +234,7 @@ function StructureDesigner({ levels, workspace, canEdit, unitRecords }: {
         <section aria-label="Church structure" className={rowClass}>{rowContents}</section>
       )}
       <span className="sr-only" role="status">{!open ? message : ""}</span>
-      <SheetContent title="Structure designer" description="Rename or add the levels your church uses, from the top level to local units." closeDisabled={saving}>
+      <SheetContent title="Structure designer" closeDisabled={saving}>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
           <ol className="space-y-2">
             {editable.map((level, index) => (
