@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Download, FileAudio, FileDown, FileText, Filter, History, Network, Paperclip, Plus, Search, ShieldCheck, Trash2, UsersRound, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Boxes, Check, ChevronDown, ChevronRight, Download, FileAudio, FileDown, FileText, Filter, History, Network, Paperclip, Plus, Search, ShieldCheck, Trash2, UsersRound, X } from "lucide-react";
 import { defaultHierarchyLevels, isRootWorkspace, type HierarchyLevel, type WorkspaceIdentity } from "@/lib/data";
 import { workflowsFor, type AuditEntry, type ModuleRecord, type RecordStatus, type WorkflowDefinition } from "@/lib/workflows";
 import { cn } from "@/lib/utils";
@@ -72,6 +72,7 @@ function useOrganisationData(enabled: boolean, workspaceCode: string) {
 export function ModulePage({ page }: { page: string }) {
   const copy = pageCopy[page] ?? pageCopy.People;
   const { workspace, authSession, moduleRecords, auditEntries, hierarchyLevels: savedHierarchyLevels, addModuleRecord, updateRecordStatus } = useAppStore();
+  const setActivePage = useAppStore((state) => state.setActivePage);
   const hierarchyLevels = useMemo(() => savedHierarchyLevels.map(hierarchyLevelForDisplay), [savedHierarchyLevels]);
   const workflows = useMemo(() => workflowsFor(page, workspace), [page, workspace]);
   const [activeWorkflow, setActiveWorkflow] = useState(page === "Organisation" ? "units" : workflows[0]?.id ?? "all");
@@ -123,6 +124,11 @@ export function ModulePage({ page }: { page: string }) {
         ? <StructureDesigner levels={hierarchyLevels} workspace={workspace} canEdit={canEdit} unitRecords={unitRecords} />
         : <p role="status">{remote?.error ?? "Loading church structure…"}</p>}
       <GeneralInformation key={workspace.code} workspace={workspace} />
+      <button type="button" onClick={() => setActivePage("Assets")} className="panel flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:border-[var(--brand)]! focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)] sm:px-5">
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--brand-soft)] text-[var(--brand)]"><Boxes aria-hidden className="size-4" /></span>
+        <span className="min-w-0 flex-1 text-sm font-semibold text-[#24352c]">Manage assets</span>
+        <ChevronRight aria-hidden className="size-5 shrink-0 text-[var(--brand)]" />
+      </button>
     </div>}
 
     <section aria-label={`${page} workflows`} className={organisation ? "flex flex-wrap gap-1 rounded-xl border border-[#e1e7e3] bg-white p-1.5" : "grid gap-2 sm:grid-cols-2 xl:grid-cols-4"}>
@@ -219,7 +225,7 @@ function StructureDesigner({ levels, workspace, canEdit, unitRecords }: {
       <Network className="size-4" />
     </span>
     <span className="min-w-0 flex-1">
-      <span className="block text-sm font-semibold text-[#24352c]">Church structure</span>
+      <span className="block text-sm font-semibold text-[#24352c]">Manage structure</span>
       <span className="block truncate text-xs text-[#65736b]" title={path}>{path}</span>
     </span>
   </>;
@@ -237,7 +243,7 @@ function StructureDesigner({ levels, workspace, canEdit, unitRecords }: {
           </button>
         </SheetTrigger>
       ) : (
-        <section aria-label="Church structure" className={rowClass}>{rowContents}</section>
+        <section aria-label="Manage structure" className={rowClass}>{rowContents}</section>
       )}
       <span className="sr-only" role="status">{!open ? message : ""}</span>
       <SheetContent title="Structure designer" closeDisabled={saving}>
