@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, Check, ChevronDown, Download, FileAudio, FileDown, 
 import { defaultHierarchyLevels, isRootWorkspace, type HierarchyLevel, type WorkspaceIdentity } from "@/lib/data";
 import { workflowsFor, type AuditEntry, type ModuleRecord, type RecordStatus, type WorkflowDefinition } from "@/lib/workflows";
 import { cn } from "@/lib/utils";
+import { hierarchyLevelForDisplay, recordFieldLabel, workspaceLevelLabel } from "@/lib/display-labels";
 import { useAppStore } from "@/store/app-store";
 import { isSupabaseConfigured, loadOrganisationRecords, loadWorkspaceHierarchy, saveWorkspaceHierarchy, uploadRecordAttachment } from "@/lib/supabase";
 import { Button } from "./ui/button";
@@ -10,7 +11,7 @@ import { Dialog, DialogContent, DialogHeader } from "./ui/dialog";
 import { Sheet, SheetClose, SheetContent, SheetTrigger } from "./ui/sheet";
 
 const pageCopy: Record<string, { title: string; description: string; action: string }> = {
-  Organisation: { title: "Church organisation", description: "Define your own structure, then manage headquarters, branches, church units and transfers.", action: "Add church unit" },
+  Organisation: { title: "Church organisation", description: "Define your own structure, then manage your main branch, other church units and transfers.", action: "Add church unit" },
   People: { title: "Membership", description: "Members, communicants, baptism, cards, permits, licences and departments.", action: "Add member record" },
   "Staff & roles": { title: "Staff, ministers & roles", description: "Appointments, leave, shifts, transfers, payroll, retirement and employment actions.", action: "Add staff record" },
   "Ministry plan": { title: "Ministry plan", description: "Draft monthly plans, coordinate programmes and submit reports.", action: "New plan" },
@@ -69,7 +70,8 @@ function useOrganisationData(enabled: boolean, workspaceCode: string) {
 
 export function ModulePage({ page }: { page: string }) {
   const copy = pageCopy[page] ?? pageCopy.People;
-  const { workspace, authSession, moduleRecords, auditEntries, hierarchyLevels, addModuleRecord, updateRecordStatus } = useAppStore();
+  const { workspace, authSession, moduleRecords, auditEntries, hierarchyLevels: savedHierarchyLevels, addModuleRecord, updateRecordStatus } = useAppStore();
+  const hierarchyLevels = useMemo(() => savedHierarchyLevels.map(hierarchyLevelForDisplay), [savedHierarchyLevels]);
   const workflows = useMemo(() => workflowsFor(page, workspace), [page, workspace]);
   const [activeWorkflow, setActiveWorkflow] = useState(page === "Organisation" ? "units" : workflows[0]?.id ?? "all");
   const [query, setQuery] = useState("");
@@ -94,7 +96,7 @@ export function ModulePage({ page }: { page: string }) {
   });
 
   const exportRows = () => {
-    const values = records.map((record) => [record.reference, record.title, record.unit, record.status, record.date, record.detail, Object.entries(record.fields ?? {}).map(([label, value]) => `${label}: ${value}`).join("; ")]);
+    const values = records.map((record) => [record.reference, record.title, record.unit, record.status, record.date, record.detail, Object.entries(record.fields ?? {}).map(([label, value]) => `${recordFieldLabel(label)}: ${value}`).join("; ")]);
     const csv = [["Reference", "Title", "Unit", "Status", "Date", "Details", "Structured fields"], ...values].map((row) => row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(",")).join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const anchor = document.createElement("a");
@@ -108,11 +110,11 @@ export function ModulePage({ page }: { page: string }) {
 
   return <div className="space-y-6">
     <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-      <div><div className="mb-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.13em] text-[var(--brand)]"><span className="h-px w-5 bg-[var(--brand)]" />{workspace.level} workspace</div><h2 className="font-display text-2xl font-semibold tracking-[-0.035em] text-[#17271f] sm:text-[28px]">{copy.title}</h2><p className="mt-1.5 max-w-2xl text-sm text-[#758179]">{copy.description}</p></div>
+      <div><div className="mb-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.13em] text-[var(--brand)]"><span className="h-px w-5 bg-[var(--brand)]" />{workspaceLevelLabel(workspace.level)} workspace</div><h2 className="font-display text-2xl font-semibold tracking-[-0.035em] text-[#17271f] sm:text-[28px]">{copy.title}</h2><p className="mt-1.5 max-w-2xl text-sm text-[#758179]">{copy.description}</p></div>
       <Button disabled={!organisationReady} onClick={() => {
         if (organisation && activeWorkflow !== "hq") setActiveWorkflow("units");
         setCreateOpen(true);
-      }}><Plus className="size-4" />{activeWorkflow === "hq" ? "Add headquarters profile" : copy.action}</Button>
+      }}><Plus className="size-4" />{activeWorkflow === "hq" ? "Add main branch profile" : copy.action}</Button>
     </section>
 
     {organisation && (organisationReady
@@ -330,7 +332,7 @@ function RecordDialog({ open, onOpenChange, page, workspace, workspaceCode, work
   };
 
   if (isHeadquarters) {
-  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl"><DialogHeader title="Create headquarters" description="Add the official general and location information for this headquarters." /><form onSubmit={submit} className="space-y-6"><FormSection number="1" title="General information"><FormField label="Name" value={title} onChange={setTitle} placeholder="e.g. Central Headquarters" required /><div className="grid gap-4 sm:grid-cols-2"><FormField label="Date of Creation" type="date" value={date} onChange={setDate} required /><FormField label="Name of Commissioner" value={commissioner} onChange={setCommissioner} placeholder="Optional" /></div></FormSection><FormSection number="2" title="Location information"><FormField label="HQ Address" value={hqAddress} onChange={setHqAddress} placeholder="Street and town (optional)" /><div className="grid gap-4 sm:grid-cols-2"><FormField label="State" value={stateName} onChange={setStateName} placeholder="State or region (optional)" /><FormField label="Portal Code" value={postalCode} onChange={setPostalCode} placeholder="Optional" /></div></FormSection><div className="rounded-xl bg-[var(--brand-soft)] px-4 py-3 text-xs leading-5 text-[var(--brand)]">This creates an active headquarters profile in <strong>{workspace}</strong>. It remains searchable, auditable and available in branded PDF reports.</div>{error && <p role="alert" className="text-sm text-red-700">{error}</p>}<div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={() => onOpenChange(false)}><X className="size-4" />Cancel</Button><Button type="submit" disabled={saving}><Check className="size-4" />Create headquarters</Button></div></form></DialogContent></Dialog>;
+  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl"><DialogHeader title="Create main branch" description="Add the main branch’s official details." /><form onSubmit={submit} className="space-y-6"><FormSection number="1" title="General information"><FormField label="Name" value={title} onChange={setTitle} placeholder="e.g. Central Main Branch" required /><div className="grid gap-4 sm:grid-cols-2"><FormField label="Date of Creation" type="date" value={date} onChange={setDate} required /><FormField label="Name of Commissioner" value={commissioner} onChange={setCommissioner} placeholder="Optional" /></div></FormSection><FormSection number="2" title="Location information"><FormField label="Main branch address" value={hqAddress} onChange={setHqAddress} placeholder="Street and town (optional)" /><div className="grid gap-4 sm:grid-cols-2"><FormField label="State" value={stateName} onChange={setStateName} placeholder="State or region (optional)" /><FormField label="Portal Code" value={postalCode} onChange={setPostalCode} placeholder="Optional" /></div></FormSection><div className="rounded-xl bg-[var(--brand-soft)] px-4 py-3 text-xs leading-5 text-[var(--brand)]">This creates an active main branch profile in <strong>{workspace}</strong>. It remains searchable, auditable and available in branded PDF reports.</div>{error && <p role="alert" className="text-sm text-red-700">{error}</p>}<div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={() => onOpenChange(false)}><X className="size-4" />Cancel</Button><Button type="submit" disabled={saving}><Check className="size-4" />Create main branch</Button></div></form></DialogContent></Dialog>;
   }
 
   if (isUnit) {

@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { App } from "@/components/app";
 import { parseWorkspaceLevel } from "@/lib/data";
+import { workspaceLevelLabel } from "@/lib/display-labels";
 
 export const Route = createFileRoute("/workspace/$level")({
-  head: ({ params }) => ({ meta: [{ title: `${params.level.charAt(0).toUpperCase()}${params.level.slice(1)} workspace — Scribe Log` }] }),
+  head: ({ params }) => ({ meta: [{ title: `${workspaceLevelLabel(params.level.charAt(0).toUpperCase() + params.level.slice(1))} workspace — Scribe Log` }] }),
   component: WorkspaceRoute,
 });
 

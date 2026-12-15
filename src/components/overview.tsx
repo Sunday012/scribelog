@@ -22,6 +22,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import { activities, events } from "@/lib/data";
+import { workspaceLevelLabel } from "@/lib/display-labels";
 import { Button } from "./ui/button";
 import { useAppStore } from "@/store/app-store";
 import { cn } from "@/lib/utils";
@@ -43,7 +44,7 @@ const quickLogs = [
 ];
 
 const overviewByLevel: Record<string, { metrics: [string, string, string, string][]; structure: [string, string, string][] }> = {
-  Headquarters: { metrics: [["Total people", "4,284", "8.2%", "Across the church"], ["Connected units", "12", "3 new", "Under headquarters"], ["Attendance rate", "78.4%", "2.1%", "Overall average"], ["Monthly returns", "₦8.42m", "5.4%", "91% submitted"]], structure: [["Branches", "12", "All active"], ["Ministers & staff", "84", "2 pending review"], ["Units on structure", "50", "Configured by you"]] },
+  Headquarters: { metrics: [["Total people", "4,284", "8.2%", "Across the church"], ["Connected units", "12", "3 new", "Under the main branch"], ["Attendance rate", "78.4%", "2.1%", "Overall average"], ["Monthly returns", "₦8.42m", "5.4%", "91% submitted"]], structure: [["Branches", "12", "All active"], ["Ministers & staff", "84", "2 pending review"], ["Units on structure", "50", "Configured by you"]] },
   Branch: { metrics: [["Branch members", "214", "5.8%", "In this branch"], ["Departments", "8", "1 new", "All active"], ["Sunday attendance", "186", "4.3%", "Latest service"], ["Local account", "₦248k", "7.1%", "This month"]], structure: [["Departments", "8", "All active"], ["Workers", "36", "2 on leave"], ["Families", "72", "4 new this year"]] },
 };
 
@@ -96,7 +97,7 @@ function ChurchWorkspaceOverview({ onCreate }: { onCreate: () => void }) {
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]"><Building2 className="size-5" /></span>
           <div>
             <h3 className="font-display text-lg font-semibold text-[#213229]">Church structure</h3>
-            <p className="mt-1 max-w-lg text-sm text-[#65736b]">Manage your headquarters profile, branches, and custom levels.</p>
+            <p className="mt-1 max-w-lg text-sm text-[#65736b]">Manage your main branch profile, branches, and custom levels.</p>
           </div>
         </div>
         <Button onClick={() => setActivePage("Organisation")}>Manage church structure<ArrowRight className="size-4" /></Button>
@@ -130,7 +131,7 @@ export function Overview({ onCreate }: { onCreate: () => void }) {
   const overview = overviewFor(workspace.level);
   return <div className="space-y-6">
     <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-      <div><div className="mb-2 inline-flex rounded-full bg-[var(--brand-soft)] px-3 py-1 text-[9px] font-black uppercase tracking-[0.14em] text-[var(--brand)]">{workspace.level} command workspace</div><p className="mb-1 text-sm font-medium text-[#78847d]">{todayLabel}</p><h2 className="font-display text-2xl font-semibold tracking-[-0.035em] text-[#16271f] sm:text-[28px]">Good evening, {authSession?.administrator.split(" ")[0] ?? "Administrator"}.</h2><p className="mt-1.5 text-sm text-[#718078]">Here’s what’s happening across {workspace.name}.</p></div>
+      <div><div className="mb-2 inline-flex rounded-full bg-[var(--brand-soft)] px-3 py-1 text-[9px] font-black uppercase tracking-[0.14em] text-[var(--brand)]">{workspaceLevelLabel(workspace.level)} command workspace</div><p className="mb-1 text-sm font-medium text-[#78847d]">{todayLabel}</p><h2 className="font-display text-2xl font-semibold tracking-[-0.035em] text-[#16271f] sm:text-[28px]">Good evening, {authSession?.administrator.split(" ")[0] ?? "Administrator"}.</h2><p className="mt-1.5 text-sm text-[#718078]">Here’s what’s happening across {workspace.name}.</p></div>
       <div className="flex gap-2"><Button variant="outline" onClick={() => setActivePage("Documents")}><FileText className="size-4" /> View reports</Button><Button onClick={onCreate}><Plus className="size-4" /> Quick add</Button></div>
     </section>
 
