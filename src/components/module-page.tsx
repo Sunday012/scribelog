@@ -7,6 +7,7 @@ import { useAppStore } from "@/store/app-store";
 import { isSupabaseConfigured, loadOrganisationRecords, loadWorkspaceHierarchy, saveWorkspaceHierarchy, uploadRecordAttachment } from "@/lib/supabase";
 import { Button } from "./ui/button";
 import { Dialog, DialogContent, DialogHeader } from "./ui/dialog";
+import { Sheet, SheetClose, SheetContent, SheetTrigger } from "./ui/sheet";
 
 const pageCopy: Record<string, { title: string; description: string; action: string }> = {
   Organisation: { title: "Church organisation", description: "Define your own structure, then manage headquarters, branches, church units and transfers.", action: "Add church unit" },
@@ -118,19 +119,20 @@ export function ModulePage({ page }: { page: string }) {
       ? <StructureDesigner levels={hierarchyLevels} workspace={workspace} canEdit={canEdit} unitRecords={unitRecords} />
       : <p role="status">{remote?.error ?? "Loading church structure…"}</p>)}
 
-    <section aria-label={`${page} workflows`} className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+    <section aria-label={`${page} workflows`} className={organisation ? "flex flex-wrap gap-1 rounded-xl border border-[#e1e7e3] bg-white p-1.5" : "grid gap-2 sm:grid-cols-2 xl:grid-cols-4"}>
       {workflows.map((workflow) => {
         const active = workflow.id === activeWorkflow;
         const count = workflow.id === "units" ? unitRecords.length : pageRecords.filter((record) => record.workflow === workflow.id).length;
+        if (organisation) return <button type="button" key={workflow.id} aria-pressed={active} onClick={() => setActiveWorkflow(workflow.id)} className={cn("flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition", active ? "bg-[var(--brand-soft)] text-[var(--brand)]" : "text-[#52635a] hover:bg-[#f3f6f4]")}>{workflow.label}<span className="rounded-full bg-white px-1.5 text-xs tabular-nums">{count}</span></button>;
         return <button key={workflow.id} onClick={() => setActiveWorkflow(workflow.id)} className={cn("rounded-2xl border p-4 text-left transition", active ? "border-[var(--brand)] bg-[var(--brand)] text-white shadow-lg" : "border-[#dfe5e1] bg-white hover:-translate-y-0.5 hover:border-[var(--brand)]/35 hover:shadow-sm")}><span className="flex items-start justify-between gap-4"><span className={cn("grid size-9 place-items-center rounded-xl", active ? "bg-white/15" : "bg-[var(--brand-soft)] text-[var(--brand)]")}><FileText className="size-[17px]" /></span><span className={cn("rounded-full px-2 py-1 text-[9px] font-bold", active ? "bg-white/12 text-white/70" : "bg-[#f0f3f0] text-[#78847d]")}>{count}</span></span><strong className="mt-4 block text-sm">{workflow.label}</strong><span className={cn("mt-1 block text-[11px] leading-4", active ? "text-white/60" : "text-[#849088]")}>{workflow.description}</span></button>;
       })}
     </section>
 
-    <section className="grid gap-3 sm:grid-cols-3">
+    {!organisation && <section className="grid gap-3 sm:grid-cols-3">
       <MiniStat label="Records in view" value={String(records.length)} note={selected?.label ?? page} />
       <MiniStat label="Approved / active" value={String(records.filter((record) => ["Approved", "Active"].includes(record.status)).length)} note="Ready for reporting" />
       <MiniStat label="Needs attention" value={String(records.filter((record) => ["Draft", "Pending"].includes(record.status)).length)} note="Draft or pending review" warning />
-    </section>
+    </section>}
 
     <section className="panel overflow-hidden print:shadow-none">
       <div className="flex flex-col gap-3 border-b border-[#e9ece9] p-4 sm:flex-row sm:items-center sm:p-5 print:hidden"><div className="relative flex-1 sm:max-w-sm"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#99a39c]" /><input aria-label={`Search ${page.toLowerCase()}`} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={`Search ${selected?.label.toLowerCase() ?? page.toLowerCase()}...`} className="h-10 w-full rounded-xl border border-[#dfe4e0] bg-[#f9faf9] pl-9 pr-3 text-sm outline-none focus:border-[var(--brand)] focus:bg-white focus:ring-4 focus:ring-[var(--brand)]/10" /></div><Button variant="outline"><Filter className="size-4" />Filter</Button><Button variant="outline" onClick={async () => { const { downloadModuleReportPdf } = await import("@/lib/pdf"); downloadModuleReportPdf({ page, workflow: selected?.label ?? page, records, workspace, generatedBy: authSession?.administrator ?? "Workspace administrator" }); }}><FileDown className="size-4" />PDF report</Button><Button variant="outline" onClick={exportRows}><Download className="size-4" />CSV</Button></div>
@@ -149,11 +151,22 @@ function StructureDesigner({ levels, workspace, canEdit, unitRecords }: {
   unitRecords: ModuleRecord[];
 }) {
   const setHierarchy = useAppStore((state) => state.setHierarchy);
+  const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<HierarchyLevel[] | null>(null);
   const [newLevel, setNewLevel] = useState("");
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
   const editable = draft ?? levels;
+
+  const changeOpen = (next: boolean) => {
+    if (saving) return;
+    if (!next) {
+      setDraft(null);
+      setNewLevel("");
+    }
+    setMessage("");
+    setOpen(next);
+  };
 
   const save = async () => {
     const cleaned = editable.map((level) => ({ ...level, name: level.name.trim() }));
@@ -177,6 +190,8 @@ function StructureDesigner({ levels, workspace, canEdit, unitRecords }: {
       await saveWorkspaceHierarchy(workspace.code, cleaned);
       setHierarchy(workspace.code, cleaned);
       setDraft(null);
+      setNewLevel("");
+      setOpen(false);
       setMessage("Structure saved.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not save the structure.");
@@ -192,39 +207,53 @@ function StructureDesigner({ levels, workspace, canEdit, unitRecords }: {
   };
 
   return (
-    <section className="panel space-y-4 p-5 sm:p-6">
-      <div>
-        <h3 className="flex items-center gap-2 font-display text-lg font-semibold"><Network className="size-4" />Structure designer</h3>
-        <p className="mt-1 text-sm text-[#65736b]">Start with Headquarters and Branch. Rename them or add the levels your church uses.</p>
-      </div>
-      <ol className="space-y-2">
-        {editable.map((level, index) => (
-          <li key={level.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-[#dfe6e1] p-2">
-            <input aria-label={`Level ${index + 1} name`} value={level.name} maxLength={60} disabled={!canEdit || saving}
-              onChange={(event) => setDraft(editable.map((item) => item.id === level.id ? { ...item, name: event.target.value } : item))}
-              className="min-w-28 flex-1 rounded-lg px-2 py-1.5 text-sm font-semibold focus:outline-[var(--brand)]" />
-            {canEdit && <>
-              <Button variant="ghost" size="icon" disabled={saving || index <= 1} onClick={() => move(index, -1)} aria-label={`Move ${level.name} up`}><ArrowUp className="size-4" /></Button>
-              <Button variant="ghost" size="icon" disabled={saving || index === 0 || index === editable.length - 1} onClick={() => move(index, 1)} aria-label={`Move ${level.name} down`}><ArrowDown className="size-4" /></Button>
-              <Button variant="ghost" size="icon" disabled={saving || index === 0 || editable.length <= 2 || unitRecords.some((record) => record.fields?.["Level ID"] === level.id)} onClick={() => setDraft(editable.filter((item) => item.id !== level.id))} aria-label={`Remove ${level.name}`}><Trash2 className="size-4" /></Button>
-            </>}
-          </li>
-        ))}
-      </ol>
-      {canEdit && <>
-        <form className="flex flex-wrap gap-2" onSubmit={(event) => {
-          event.preventDefault();
-          if (!newLevel.trim()) return;
-          setDraft([...editable, { id: crypto.randomUUID(), name: newLevel.trim(), description: "" }]);
-          setNewLevel("");
-        }}>
-          <input aria-label="New hierarchy level" value={newLevel} maxLength={60} onChange={(event) => setNewLevel(event.target.value)} placeholder="e.g. Diocese or Parish" className="h-10 min-w-32 flex-1 rounded-xl border border-[#dbe2dd] px-3 text-sm" />
-          <Button type="submit" variant="outline" disabled={saving || !newLevel.trim()}><Plus className="size-4" />Add level</Button>
-        </form>
-        <Button onClick={save} disabled={!draft || saving}>{saving ? "Saving…" : "Save structure"}</Button>
-      </>}
-      {message && <p role="status" className="text-sm text-[#65736b]">{message}</p>}
-    </section>
+    <Sheet open={open} onOpenChange={changeOpen}>
+      <section className="panel flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--brand-soft)] text-[var(--brand)]"><Network className="size-4" /></span>
+          <div className="min-w-0">
+            <h3 className="text-sm font-semibold text-[#24352c]">Church structure</h3>
+            <p className="truncate text-xs text-[#65736b]" title={levels.map((level) => level.name).join(" → ")}>{levels.map((level) => level.name).join(" → ")}</p>
+          </div>
+        </div>
+        {canEdit && <SheetTrigger asChild><Button variant="outline">Edit structure</Button></SheetTrigger>}
+        <span className="sr-only" role="status">{!open ? message : ""}</span>
+      </section>
+      <SheetContent title="Structure designer" description="Rename or add the levels your church uses, from the top level to local units." closeDisabled={saving}>
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
+          <ol className="space-y-2">
+            {editable.map((level, index) => (
+              <li key={level.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-[#dfe6e1] p-2">
+                <input aria-label={`Level ${index + 1} name`} value={level.name} maxLength={60} disabled={!canEdit || saving}
+                  onChange={(event) => setDraft(editable.map((item) => item.id === level.id ? { ...item, name: event.target.value } : item))}
+                  className="min-w-28 flex-1 rounded-lg px-2 py-1.5 text-sm font-semibold focus:outline-[var(--brand)]" />
+                {canEdit && <>
+                  <Button variant="ghost" size="icon" disabled={saving || index <= 1} onClick={() => move(index, -1)} aria-label={`Move ${level.name} up`}><ArrowUp className="size-4" /></Button>
+                  <Button variant="ghost" size="icon" disabled={saving || index === 0 || index === editable.length - 1} onClick={() => move(index, 1)} aria-label={`Move ${level.name} down`}><ArrowDown className="size-4" /></Button>
+                  <Button variant="ghost" size="icon" disabled={saving || index === 0 || editable.length <= 2 || unitRecords.some((record) => record.fields?.["Level ID"] === level.id)} onClick={() => setDraft(editable.filter((item) => item.id !== level.id))} aria-label={`Remove ${level.name}`}><Trash2 className="size-4" /></Button>
+                </>}
+              </li>
+            ))}
+          </ol>
+          {canEdit && <>
+            <form className="flex flex-wrap gap-2" onSubmit={(event) => {
+              event.preventDefault();
+              if (!newLevel.trim()) return;
+              setDraft([...editable, { id: crypto.randomUUID(), name: newLevel.trim(), description: "" }]);
+              setNewLevel("");
+            }}>
+              <input aria-label="New hierarchy level" value={newLevel} maxLength={60} onChange={(event) => setNewLevel(event.target.value)} placeholder="e.g. Diocese or Parish" className="h-10 min-w-32 flex-1 rounded-xl border border-[#dbe2dd] px-3 text-sm" />
+              <Button type="submit" variant="outline" disabled={saving || !newLevel.trim()}><Plus className="size-4" />Add level</Button>
+            </form>
+          </>}
+          {message && <p role="alert" className="text-sm text-[#9b3f31]">{message}</p>}
+        </div>
+        <footer className="flex shrink-0 justify-end gap-2 border-t border-[#e3e9e5] px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6">
+          <SheetClose asChild><Button variant="outline" disabled={saving}>Cancel</Button></SheetClose>
+          <Button onClick={save} disabled={!draft || saving || !canEdit}>{saving ? "Saving…" : "Save structure"}</Button>
+        </footer>
+      </SheetContent>
+    </Sheet>
   );
 }
 
