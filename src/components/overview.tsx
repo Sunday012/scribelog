@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import {
   ArrowDownRight,
   ArrowRight,
@@ -27,7 +26,7 @@ import { Button } from "./ui/button";
 import { useAppStore } from "@/store/app-store";
 import { cn } from "@/lib/utils";
 import { isSupabaseConfigured } from "@/lib/supabase";
-import { loadChurchProfile, type ChurchProfile } from "@/lib/church-profile";
+import { ChurchSummary } from "./workspace-church-profile";
 
 const dateFormatter = new Intl.DateTimeFormat("en-NG", {
   weekday: "long",
@@ -62,35 +61,18 @@ const startActions = [
 function ChurchWorkspaceOverview({ onCreate }: { onCreate: () => void }) {
   const { workspace, authSession, setActivePage } = useAppStore();
   const preview = workspace.code.startsWith("preview-");
-  const cloud = isSupabaseConfigured && !preview;
-  const localProfile = useAppStore((state) => state.previewChurchProfiles[workspace.code]);
-  const [cloudProfile, setCloudProfile] = useState<ChurchProfile | null>(null);
-
-  useEffect(() => {
-    if (!cloud) return;
-    let current = true;
-    loadChurchProfile(workspace.code).then((profile) => {
-      if (current) setCloudProfile(profile);
-    }).catch(() => undefined);
-    return () => { current = false; };
-  }, [cloud, workspace.code]);
-
-  const profile = cloud ? cloudProfile : localProfile;
 
   return (
     <div className="space-y-6">
       <section className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="mb-2 text-sm font-semibold text-[var(--brand)]">{preview ? "Local preview" : todayLabel}</p>
-          <div className="flex flex-wrap items-center gap-3">
-            {profile?.logoDataUrl && <img src={profile.logoDataUrl} alt="Church logo" className="size-12 rounded-lg border border-[#e2e7e3] bg-white object-contain" />}
-            <h2 className="font-display text-3xl font-semibold tracking-[-0.035em] text-[#16271f]">{workspace.name}</h2>
-          </div>
-          <p className="mt-2 text-sm text-[#65736b]">Welcome, {authSession?.administrator ?? "Administrator"}.</p>
-          {profile?.address && <p className="mt-1 text-sm text-[#65736b]">{profile.address}</p>}
+          <h2 className="font-display text-2xl font-semibold tracking-tight text-[#16271f]">Welcome, {authSession?.administrator ?? "Administrator"}.</h2>
         </div>
         <Button variant="outline" onClick={onCreate}><Plus className="size-4" />Quick add</Button>
       </section>
+
+      <ChurchSummary workspace={workspace} />
 
       <section className="panel flex flex-col items-start justify-between gap-5 p-5 sm:flex-row sm:items-center sm:p-6">
         <div className="flex items-start gap-3">
@@ -134,6 +116,8 @@ export function Overview({ onCreate }: { onCreate: () => void }) {
       <div><div className="mb-2 inline-flex rounded-full bg-[var(--brand-soft)] px-3 py-1 text-[9px] font-black uppercase tracking-[0.14em] text-[var(--brand)]">{workspaceLevelLabel(workspace.level)} command workspace</div><p className="mb-1 text-sm font-medium text-[#78847d]">{todayLabel}</p><h2 className="font-display text-2xl font-semibold tracking-[-0.035em] text-[#16271f] sm:text-[28px]">Good evening, {authSession?.administrator.split(" ")[0] ?? "Administrator"}.</h2><p className="mt-1.5 text-sm text-[#718078]">Here’s what’s happening across {workspace.name}.</p></div>
       <div className="flex gap-2"><Button variant="outline" onClick={() => setActivePage("Documents")}><FileText className="size-4" /> View reports</Button><Button onClick={onCreate}><Plus className="size-4" /> Quick add</Button></div>
     </section>
+
+    {isSupabaseConfigured && <ChurchSummary key={workspace.code} workspace={workspace} />}
 
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {overview.metrics.map(([title, value, change, note], index) => <Metric key={title} title={title} value={value} change={change} trend={index === 3 ? "down" : "up"} note={note} icon={[UsersRound, Building2, CheckCircle2, Banknote][index]} tone={["green", "amber", "blue", "purple"][index]} />)}
