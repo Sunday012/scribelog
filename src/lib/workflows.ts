@@ -38,7 +38,7 @@ const allLevels: WorkspaceLevel[] = ["Headquarters", "Branch"];
 
 export const moduleWorkflows: Record<string, WorkflowDefinition[]> = {
   Organisation: [
-    { id: "hq", label: "Headquarters profile", description: "General and location information", levels: ["Headquarters"] },
+    { id: "hq", label: "Main branch profile", description: "General and location information", levels: ["Headquarters"] },
     { id: "units", label: "Church units", description: "Create units using your own hierarchy", levels: allLevels },
     { id: "branch", label: "Branch profile", description: "Manage local branch details", levels: ["Branch"] },
     { id: "transfers", label: "Transfers", description: "Unit transfers and approvals", levels: allLevels },
@@ -133,14 +133,14 @@ export function workflowsFor(page: string, workspace: WorkspaceIdentity) {
 }
 
 export const seedModuleRecords: ModuleRecord[] = [
-  { id: "rec-1", page: "Organisation", workflow: "units", title: "Grace Community Branch", reference: "UNIT-0024", unit: "Central Headquarters", status: "Active", date: "2026-12-02", detail: "Lead: Pastor M. Osei · Connected to headquarters", createdAt: "2026-12-02T09:00:00.000Z" },
+  { id: "rec-1", page: "Organisation", workflow: "units", title: "Grace Community Branch", reference: "UNIT-0024", unit: "Central Main Branch", status: "Active", date: "2026-12-02", detail: "Lead: Pastor M. Osei · Connected to the main branch", createdAt: "2026-12-02T09:00:00.000Z" },
   { id: "rec-2", page: "People", workflow: "members", title: "Michael A. Osei", reference: "SL-00412", unit: "Grace Community Branch", status: "Active", date: "2026-11-20", detail: "Lead Pastor", createdAt: "2026-11-20T10:00:00.000Z" },
   { id: "rec-3", page: "Staff & roles", workflow: "leave", title: "Daniel Chukwu", reference: "LEAVE-019", unit: "Grace Community Branch", status: "On leave", date: "2026-12-06", detail: "Sabbatical leave · 30 days", createdAt: "2026-12-06T13:30:00.000Z" },
-  { id: "rec-4", page: "Finance", workflow: "returns", title: "October monthly return", reference: "RET-2026-10", unit: "Central Headquarters", status: "Approved", date: "2026-11-05", detail: "₦8,420,000 · 91% submitted", createdAt: "2026-11-05T08:15:00.000Z" },
-  { id: "rec-5", page: "Assets", workflow: "buildings", title: "Headquarters worship centre", reference: "AST-0012", unit: "Central Headquarters", status: "Active", date: "2026-10-12", detail: "Church building · Owned", fields: { "Asset type": "Church Building", Ownership: "Owned", Location: "Main campus" }, createdAt: "2026-10-12T11:00:00.000Z" },
-  { id: "rec-6", page: "Meetings", workflow: "minutes", title: "Council meeting", reference: "MIN-0082", unit: "Central Headquarters", status: "Approved", date: "2026-12-08", detail: "12 resolutions · 24 attendees", attachment: "council-minutes.pdf", createdAt: "2026-12-08T16:00:00.000Z" },
+  { id: "rec-4", page: "Finance", workflow: "returns", title: "October monthly return", reference: "RET-2026-10", unit: "Central Main Branch", status: "Approved", date: "2026-11-05", detail: "₦8,420,000 · 91% submitted", createdAt: "2026-11-05T08:15:00.000Z" },
+  { id: "rec-5", page: "Assets", workflow: "buildings", title: "Main branch worship centre", reference: "AST-0012", unit: "Central Main Branch", status: "Active", date: "2026-10-12", detail: "Church building · Owned", fields: { "Asset type": "Church Building", Ownership: "Owned", Location: "Main campus" }, createdAt: "2026-10-12T11:00:00.000Z" },
+  { id: "rec-6", page: "Meetings", workflow: "minutes", title: "Council meeting", reference: "MIN-0082", unit: "Central Main Branch", status: "Approved", date: "2026-12-08", detail: "12 resolutions · 24 attendees", attachment: "council-minutes.pdf", createdAt: "2026-12-08T16:00:00.000Z" },
   { id: "rec-7", page: "Events", workflow: "order", title: "End-of-year Thanksgiving", reference: "OOS-1209", unit: "All branches", status: "Draft", date: "2026-12-22", detail: "Programme order of service", createdAt: "2026-12-09T08:30:00.000Z" },
-  { id: "rec-8", page: "Record book", workflow: "prophecies", title: "Convention prophecy", reference: "PRO-0031", unit: "Central Headquarters", status: "Approved", date: "2026-11-28", detail: "Text and audio record", attachment: "convention-prophecy.mp3", createdAt: "2026-11-28T14:00:00.000Z" },
+  { id: "rec-8", page: "Record book", workflow: "prophecies", title: "Convention prophecy", reference: "PRO-0031", unit: "Central Main Branch", status: "Approved", date: "2026-11-28", detail: "Text and audio record", attachment: "convention-prophecy.mp3", createdAt: "2026-11-28T14:00:00.000Z" },
   { id: "rec-9", page: "Sanctions", workflow: "cases", title: "Pastoral review case", reference: "SAN-0017", unit: "Grace Community Branch", status: "Pending", date: "2026-12-07", detail: "Awaiting council review", createdAt: "2026-12-07T09:45:00.000Z" },
 ];
 

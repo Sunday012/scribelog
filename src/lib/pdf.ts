@@ -1,6 +1,7 @@
 import { jsPDF } from "jspdf";
 import { autoTable } from "jspdf-autotable";
 import type { WorkspaceIdentity } from "./data";
+import { recordFieldLabel, workspaceLevelLabel } from "./display-labels";
 import type { AuditEntry, ModuleRecord } from "./workflows";
 
 const forest = "#173f35";
@@ -96,7 +97,7 @@ function finishPages(doc: jsPDF, workspace: WorkspaceIdentity) {
   }
   doc.setProperties({
     title: `Scribe Log - ${workspace.name}`,
-    subject: `${workspace.level} church administration report`,
+    subject: `${workspaceLevelLabel(workspace.level)} church administration report`,
     author: "Scribe Log",
     creator: "Scribe Log Church Administration",
     keywords: `church administration, ${workspace.level.toLowerCase()}, records`,
@@ -225,7 +226,7 @@ export function buildSingleRecordPdf({ record, workspace, generatedBy }: SingleR
     autoTable(doc, {
       startY: 121,
       margin: { left: 14, right: 14 },
-      body: structuredFields.map(([label, value]) => [clean(label).toUpperCase(), clean(value)]),
+      body: structuredFields.map(([label, value]) => [clean(recordFieldLabel(label)).toUpperCase(), clean(value)]),
       theme: "plain",
       styles: { font: "helvetica", fontSize: 8.2, textColor: ink, cellPadding: 3.2, lineColor: line, lineWidth: { bottom: 0.15 } },
       columnStyles: { 0: { cellWidth: 55, fontStyle: "bold", textColor: muted }, 1: { cellWidth: 127 } },

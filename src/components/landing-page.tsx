@@ -26,7 +26,7 @@ const sections = [
   { title: "Records", detail: "Meetings, documents, events and history", icon: BookOpenText },
   { title: "Assets", detail: "Land, buildings, equipment and inventory", icon: Boxes },
 ];
-const levels = ["Headquarters", "Optional custom levels", "Branches"];
+const levels = ["Main branch", "Optional custom levels", "Branches"];
 
 /* ------------------------------------------------------------------ hooks */
 
@@ -233,13 +233,13 @@ function ZoomHero() {
   const copy = (
     <div ref={copyRef} className="relative z-10 flex flex-col items-center text-center will-change-transform">
       <span className="hero-in rounded-full border border-[#dfe6df] bg-white/80 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#1d3a2e] shadow-sm backdrop-blur">
-        For headquarters, districts &amp; every branch
+        For main branches, districts &amp; every branch
       </span>
       <h1 id="landing-title" className="hero-in mt-7 text-balance text-[clamp(2.9rem,8.4vw,6.6rem)] font-semibold leading-[0.95] tracking-[-0.055em] [animation-delay:80ms]">
         Your church, in one place
       </h1>
       <p className="hero-in mt-6 max-w-xl text-pretty text-lg leading-8 text-[#3d5649] sm:text-[1.35rem] sm:leading-9 [animation-delay:160ms]">
-        People, finance and records in one faithful workspace — from headquarters to every branch.
+        People, finance and records in one faithful workspace — from your main branch to every local unit.
       </p>
       <div className="hero-in mt-9 flex flex-wrap items-center justify-center gap-3 [animation-delay:240ms]">
         <Link to="/login" className={`inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full bg-[#102a21] px-6 text-base font-medium text-white transition hover:bg-[#26705a] ${focusRing}`}>
@@ -503,7 +503,7 @@ function FeatureSections() {
                 {[
                   { icon: Smartphone, lead: "Log from any phone", rest: ", the record shapes itself" },
                   { icon: ShieldCheck, lead: "Private by role", rest: ", easy to share up the line" },
-                  { icon: Waypoints, lead: "Works for HQ, districts", rest: " and every branch in between" },
+                  { icon: Waypoints, lead: "Works for main branches, districts", rest: " and every branch in between" },
                 ].map(({ icon: Icon, lead, rest }, i) => (
                   <li key={lead}>
                     <Reveal delay={i * 110} className="flex items-center gap-4 py-6 text-[15px] text-[#2d4539]">
@@ -526,7 +526,7 @@ function FeatureSections() {
           <Reveal>
             <Network aria-hidden className="mb-4 size-6 text-[#d6ad58]" />
             <h2 id="structure-title" className={sectionHeading}>Your church sets the structure.</h2>
-            <p className="mt-4 max-w-xl text-base leading-7 text-white/75">Start with headquarters and branches. Rename them and add levels to match how your church is organised.</p>
+            <p className="mt-4 max-w-xl text-base leading-7 text-white/75">Start with a main branch and local branches. Rename them and add levels to match how your church is organised.</p>
           </Reveal>
           <div className="mt-9 grid gap-px overflow-hidden rounded-xl border border-white/15 bg-white/15 sm:grid-cols-3">
             {levels.map((title, i) => (

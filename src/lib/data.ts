@@ -26,7 +26,7 @@ export interface HierarchyLevel {
 }
 
 export const defaultHierarchyLevels: HierarchyLevel[] = [
-  { id: "headquarters", name: "Headquarters", description: "The central administrative and oversight unit" },
+  { id: "headquarters", name: "Main branch", description: "The central administrative and oversight unit" },
   { id: "branch", name: "Branch", description: "A local church unit connected to its parent" },
 ];
 
@@ -93,7 +93,7 @@ export const navigation: NavGroup[] = [
 
 export const people = [
   { name: "Michael A. Osei", initials: "MO", id: "SL-00412", role: "Lead Pastor", unit: "Grace Community Branch", status: "Active", tone: "amber" },
-  { name: "Grace Oluwaseun", initials: "GO", id: "SL-00684", role: "Administrator", unit: "Central Headquarters", status: "Active", tone: "teal" },
+  { name: "Grace Oluwaseun", initials: "GO", id: "SL-00684", role: "Administrator", unit: "Central Main Branch", status: "Active", tone: "teal" },
   { name: "Daniel Chukwu", initials: "DC", id: "SL-00891", role: "Associate Pastor", unit: "Grace Community Branch", status: "On leave", tone: "blue" },
   { name: "Esther Bamidele", initials: "EB", id: "SL-01024", role: "Treasurer", unit: "Grace Community Branch", status: "Active", tone: "rose" },
 ];
@@ -112,7 +112,7 @@ export const events = [
 ];
 
 export const workspaces: WorkspaceIdentity[] = [
-  { name: "Central Headquarters", level: "Headquarters", code: "SL-HQ-1074", role: "Headquarters administrator", administrator: "Samuel Iju", email: "headquarters@scribelog.demo" },
+  { name: "Central Main Branch", level: "Headquarters", code: "SL-HQ-1074", role: "Main branch administrator", administrator: "Samuel Iju", email: "headquarters@scribelog.demo" },
   { name: "Grace Community Branch", level: "Branch", code: "SL-BR-2048", role: "Branch administrator", administrator: "Grace Oluwaseun", email: "branch@scribelog.demo" },
 ];
 

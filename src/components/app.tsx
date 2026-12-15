@@ -27,6 +27,7 @@ import { StaffForm } from "./staff-form";
 import { Button } from "./ui/button";
 import { Dialog, DialogContent, DialogHeader } from "./ui/dialog";
 import { navigationFor, parseWorkspaceLevel, type WorkspaceLevel } from "@/lib/data";
+import { workspaceLevelLabel } from "@/lib/display-labels";
 import { cn } from "@/lib/utils";
 import { type Accent, useAppStore } from "@/store/app-store";
 
@@ -97,7 +98,7 @@ export function App({ requiredLevel }: { requiredLevel?: WorkspaceLevel }) {
           <Button variant="ghost" size="icon" className="mr-2 lg:hidden" onClick={() => setSidebarOpen(true)} aria-label="Open menu"><Menu className="size-5" /></Button>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 text-xs font-medium text-[#849089]">
-              <span>{workspace.level} workspace</span><span className="text-[#c4cbc7]">/</span><span className="truncate text-[#59665f]">{activePage}</span>
+              <span>{workspaceLevelLabel(workspace.level)} workspace</span><span className="text-[#c4cbc7]">/</span><span className="truncate text-[#59665f]">{activePage}</span>
             </div>
             <h1 className="mt-0.5 truncate font-display text-lg font-semibold tracking-[-0.02em] text-[#17251e]">{activePage}</h1>
           </div>
