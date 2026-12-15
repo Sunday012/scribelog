@@ -35,15 +35,17 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const ease = (t: number) => 1 - Math.pow(1 - t, 3);
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
-function useReducedMotion() {
+function useReducedMotion(staticOnShortScreen = false) {
   const [reduced, setReduced] = useState(false);
   useEffect(() => {
-    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const query = window.matchMedia(staticOnShortScreen
+      ? "(prefers-reduced-motion: reduce), (max-height: 600px)"
+      : "(prefers-reduced-motion: reduce)");
     const update = () => setReduced(query.matches);
     update();
     query.addEventListener("change", update);
     return () => query.removeEventListener("change", update);
-  }, []);
+  }, [staticOnShortScreen]);
   return reduced;
 }
 
@@ -152,16 +154,15 @@ function FloatingNav() {
   );
 }
 
-/* ---------------------------------------------- zoom hero (DO XR-style) */
+/* ------------------------------------------ framed dashboard reveal */
 
 function ZoomHero() {
-  const reduced = useReducedMotion();
+  const reduced = useReducedMotion(true);
   const sectionRef = useRef<HTMLElement>(null);
   const copyRef = useRef<HTMLDivElement>(null);
   const deviceRef = useRef<HTMLDivElement>(null);
-  const screenRef = useRef<HTMLDivElement>(null);
-  const wallLeftRef = useRef<HTMLDivElement>(null);
-  const wallRightRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const backdropRef = useRef<HTMLDivElement>(null);
   const hintRef = useRef<HTMLDivElement>(null);
   const captionRef = useRef<HTMLDivElement>(null);
 
@@ -175,29 +176,27 @@ function ZoomHero() {
       const device = deviceRef.current;
       if (!section || !device) return;
 
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
-      const rect = section.getBoundingClientRect();
+      const stage = stageRef.current;
+      if (!stage) return;
+
+      const vw = stage.clientWidth;
+      const vh = stage.clientHeight;
       const travel = section.offsetHeight - vh;
-      const p = clamp(-rect.top / travel);
+      const p = clamp(-section.getBoundingClientRect().top / Math.max(1, travel));
 
-      const rise = ease(clamp(p / 0.42));
-      const zoom = easeInOut(clamp((p - 0.42) / 0.4));
-      const settle = ease(clamp((p - 0.84) / 0.14));
+      const rise = ease(clamp(p / 0.60));
+      const settle = easeInOut(clamp((p - 0.55) / 0.22));
 
-      // Device: starts peeking from the bottom edge, rises to centre, then fills the viewport.
-      const w = device.offsetWidth;
+      // Fit the entire framed preview between the navigation and its caption.
+      // Never enlarge the image beyond its natural layout size to fill the screen.
       const h = device.offsetHeight;
-      const startScale = vw < 640 ? 0.92 : 0.74;
-      const fitW = vw / (w * 0.94);
-      const fill = Math.min(Math.max(fitW, vh / (h * 0.92)), fitW * 1.12);
-      const scale = lerp(startScale, 1, rise) * lerp(1, fill, zoom);
-      const startY = vh * (vw < 640 ? 0.8 : 0.74) + (h * startScale) / 2 - vh / 2;
-      const y = lerp(startY, 0, rise);
-      const tilt = lerp(22, 0, rise);
+      const fit = Math.min(1, (vw - 32) / device.offsetWidth, (vh - 192) / h);
+      const startScale = fit * (vw < 640 ? 0.86 : 0.74);
+      const scale = lerp(startScale, fit, rise);
+      const startY = vh * (vw < 640 ? 0.80 : 0.76) + (h * startScale) / 2 - vh / 2;
+      const y = lerp(startY, 10, rise);
+      const tilt = lerp(18, 0, rise);
       device.style.transform = `translate3d(-50%, calc(-50% + ${y}px), 0) perspective(1400px) rotateX(${tilt}deg) scale(${scale})`;
-      device.style.borderRadius = `${lerp(34, 6, zoom)}px`;
-      if (screenRef.current) screenRef.current.style.borderRadius = `${lerp(24, 0, zoom)}px`;
 
       const copy = copyRef.current;
       if (copy) {
@@ -208,19 +207,14 @@ function ZoomHero() {
         copy.style.visibility = t >= 1 ? "hidden" : "visible";
       }
 
-      const wallShift = 14 * rise + 20 * zoom;
-      const wallOpacity = String(0.95 * (1 - zoom));
-      if (wallLeftRef.current) {
-        wallLeftRef.current.style.transform = `translate3d(${-wallShift}vw, -50%, 0) perspective(1100px) rotateY(58deg)`;
-        wallLeftRef.current.style.opacity = wallOpacity;
-      }
-      if (wallRightRef.current) {
-        wallRightRef.current.style.transform = `translate3d(${wallShift}vw, -50%, 0) perspective(1100px) rotateY(-58deg)`;
-        wallRightRef.current.style.opacity = wallOpacity;
+      if (backdropRef.current) {
+        backdropRef.current.style.transform = `scale(${1 + 0.045 * rise})`;
+        backdropRef.current.style.opacity = String(1 - 0.18 * rise);
       }
       if (hintRef.current) hintRef.current.style.opacity = String(1 - clamp(p / 0.06));
       if (captionRef.current) {
         captionRef.current.style.opacity = String(settle);
+        captionRef.current.style.visibility = settle > 0 ? "visible" : "hidden";
         captionRef.current.style.transform = `translate3d(-50%, ${24 * (1 - settle)}px, 0)`;
       }
     };
@@ -262,13 +256,13 @@ function ZoomHero() {
     <div
       ref={deviceRef}
       className={cn(
-        "w-[min(1080px,92vw)] bg-[#102a21] p-2 shadow-[0_40px_120px_-30px_rgba(16,42,33,0.55)] ring-1 ring-black/10 sm:p-3",
+        "w-full max-w-[min(1080px,92vw)] bg-[#102a21] p-2 shadow-[0_40px_120px_-30px_rgba(16,42,33,0.55)] ring-1 ring-black/10 sm:p-3",
         reduced ? "relative mx-auto mt-14 rounded-[28px]" : "absolute left-1/2 top-1/2 origin-center rounded-[34px] will-change-transform",
       )}
       style={reduced ? undefined : { transform: "translate3d(-50%, 120vh, 0)" }}
     >
       <span aria-hidden className="absolute left-1/2 top-[5px] size-1.5 -translate-x-1/2 rounded-full bg-white/25 sm:top-[7px]" />
-      <div ref={screenRef} className="overflow-hidden rounded-[24px] bg-white">
+      <div className="overflow-hidden rounded-[24px] bg-white">
         <img
           src="/dashboard-preview.jpg"
           alt="Scribe Log dashboard with church overview metrics, workspace navigation and quick logs (sample data)."
@@ -282,31 +276,28 @@ function ZoomHero() {
     </div>
   );
 
+  const backdrop = <div ref={backdropRef} aria-hidden="true" className="hero-backdrop pointer-events-none absolute inset-0" />;
+
   if (reduced) {
     return (
-      <section aria-labelledby="landing-title" className="relative overflow-hidden bg-[radial-gradient(ellipse_at_top,#ffffff_0%,#f1f3ee_70%)] pb-16 pt-36">
+      <section aria-labelledby="landing-title" className="relative overflow-hidden bg-[#eef1ec] px-5 pb-16 pt-28 sm:pt-36">
+        {backdrop}
         {copy}
-        <div className="px-5">{device}</div>
+        {device}
       </section>
     );
   }
 
   return (
-    <section ref={sectionRef} aria-labelledby="landing-title" className="relative h-[330vh] bg-[#eef1ec]">
-      <div className="sticky top-0 h-[100svh] overflow-hidden bg-[radial-gradient(ellipse_at_50%_35%,#ffffff_0%,#f3f5f0_45%,#e7ebe5_100%)]">
-        {/* Gallery walls receding into perspective on either side */}
-        <div ref={wallLeftRef} aria-hidden className="hero-wall absolute left-[-9vw] top-1/2 h-[78vh] w-[38vw] origin-right">
-          <img src="/church-hero.webp" alt="" className="size-full object-cover object-left" />
-        </div>
-        <div ref={wallRightRef} aria-hidden className="hero-wall absolute right-[-9vw] top-1/2 h-[78vh] w-[38vw] origin-left">
-          <img src="/church-hero.webp" alt="" className="size-full object-cover object-right" />
-        </div>
+    <section ref={sectionRef} aria-labelledby="landing-title" className="relative h-[210svh] bg-[#eef1ec]">
+      <div ref={stageRef} className="sticky top-0 h-[100svh] overflow-hidden">
+        {backdrop}
 
         <div className="absolute inset-x-0 top-[17vh] px-5 sm:top-[19vh]">{copy}</div>
 
         {device}
 
-        <div ref={captionRef} className="absolute bottom-8 left-1/2 z-20 flex items-center gap-3 whitespace-nowrap rounded-full bg-[#102a21]/90 py-2 pl-4 pr-2 text-sm text-white opacity-0 shadow-lg backdrop-blur">
+        <div ref={captionRef} className="invisible absolute bottom-8 left-1/2 z-20 flex items-center gap-3 whitespace-nowrap rounded-full bg-[#102a21]/90 py-2 pl-4 pr-2 text-sm text-white opacity-0 shadow-lg backdrop-blur">
           <span className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping rounded-full bg-[#8fd6b4] opacity-75" /><span className="relative inline-flex size-2 rounded-full bg-[#8fd6b4]" /></span>
           Know what is happening now
           <Link to="/dashboard" className={`inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold hover:bg-white/25 ${focusRing}`}>
