@@ -29,7 +29,7 @@ const statuses: RecordStatus[] = ["Draft", "Pending", "Active", "Approved", "On 
 
 function recordInWorkspace(record: ModuleRecord, workspace: WorkspaceIdentity) {
   if (record.workspaceCode) return record.workspaceCode === workspace.code;
-  if (isSupabaseConfigured) return false;
+  if (isSupabaseConfigured || workspace.code.startsWith("preview-")) return false;
   if (["All branches", "All assemblies", workspace.name].includes(record.unit)) return true;
   if (!isRootWorkspace(workspace)) return false;
   return record.id.startsWith("rec-") || record.unit === "Ondo Field";
@@ -108,7 +108,10 @@ export function ModulePage({ page }: { page: string }) {
   return <div className="space-y-6">
     <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
       <div><div className="mb-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.13em] text-[var(--brand)]"><span className="h-px w-5 bg-[var(--brand)]" />{workspace.level} workspace</div><h2 className="font-display text-2xl font-semibold tracking-[-0.035em] text-[#17271f] sm:text-[28px]">{copy.title}</h2><p className="mt-1.5 max-w-2xl text-sm text-[#758179]">{copy.description}</p></div>
-      <Button disabled={!organisationReady} onClick={() => { if (organisation) setActiveWorkflow("units"); setCreateOpen(true); }}><Plus className="size-4" />{copy.action}</Button>
+      <Button disabled={!organisationReady} onClick={() => {
+        if (organisation && activeWorkflow !== "hq") setActiveWorkflow("units");
+        setCreateOpen(true);
+      }}><Plus className="size-4" />{activeWorkflow === "hq" ? "Add headquarters profile" : copy.action}</Button>
     </section>
 
     {organisation && (organisationReady

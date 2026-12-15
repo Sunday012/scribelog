@@ -74,7 +74,7 @@ export async function signOutFromSupabase() {
 
 export async function sendPasswordRecovery(email: string) {
   if (!supabase) return { configured: false as const, error: null };
-  const redirectTo = typeof window === "undefined" ? undefined : `${window.location.origin}/login`;
+  const redirectTo = typeof window === "undefined" ? undefined : `${window.location.origin}/returning`;
   const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
   return { configured: true as const, error };
 }

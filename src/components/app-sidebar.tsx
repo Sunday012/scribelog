@@ -14,7 +14,7 @@ export function AppSidebar({ open, onClose }: { open: boolean; onClose: () => vo
   const logOut = async () => {
     await signOutFromSupabase();
     signOut();
-    window.location.assign("/login");
+    window.location.assign("/returning");
   };
   return <>
     {open && <button className="fixed inset-0 z-40 bg-[#0d211a]/45 backdrop-blur-sm lg:hidden" onClick={onClose} aria-label="Close navigation" />}

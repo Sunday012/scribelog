@@ -50,6 +50,23 @@ function overviewFor(level: string) {
 
 export function Overview({ onCreate }: { onCreate: () => void }) {
   const { workspace, authSession, setActivePage } = useAppStore();
+  const preview = workspace.code.startsWith("preview-");
+  if (preview || workspace.code.startsWith("church-")) {
+    return <div className="space-y-6">
+      <section>
+        {preview && <p className="mb-2 text-sm font-semibold text-[var(--brand)]">Local preview</p>}
+        <h2 className="font-display text-3xl font-semibold tracking-[-0.035em] text-[#16271f]">{workspace.name}</h2>
+        <p className="mt-2 text-sm text-[#718078]">Welcome, {authSession?.administrator ?? "Administrator"}.</p>
+      </section>
+      <section className="panel flex flex-col items-start justify-between gap-5 p-5 sm:flex-row sm:items-center sm:p-6">
+        <div>
+          <h3 className="font-display text-lg font-semibold text-[#213229]">Church structure</h3>
+          <p className="mt-1 max-w-lg text-sm text-[#65736b]">Add your headquarters profile, branches, and any other levels your church uses.</p>
+        </div>
+        <Button onClick={() => setActivePage("Organisation")}><Building2 className="size-4" />Manage church structure</Button>
+      </section>
+    </div>;
+  }
   const overview = overviewFor(workspace.level);
   return <div className="space-y-6">
     <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">

@@ -55,11 +55,11 @@ export function App({ requiredLevel }: { requiredLevel?: WorkspaceLevel }) {
   useEffect(() => {
     if (!hydrated) return;
     if (!authSession) {
-      window.location.replace(`/login${requiredLevel ? `?level=${requiredLevel.toLowerCase()}` : ""}`);
+      window.location.replace(`/returning${requiredLevel ? `?level=${requiredLevel.toLowerCase()}` : ""}`);
       return;
     }
     if (requiredLevel && !matchesRoute) {
-      window.location.replace(`/login?level=${requiredLevel.toLowerCase()}`);
+      window.location.replace(`/returning?level=${requiredLevel.toLowerCase()}`);
       return;
     }
   }, [authSession, hydrated, requiredLevel, matchesRoute]);
