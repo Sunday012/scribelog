@@ -74,16 +74,20 @@ function ChurchWorkspaceOverview({ onCreate }: { onCreate: () => void }) {
 
       <ChurchSummary workspace={workspace} />
 
-      <section className="panel flex flex-col items-start justify-between gap-5 p-5 sm:flex-row sm:items-center sm:p-6">
-        <div className="flex items-start gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]"><Building2 className="size-5" /></span>
-          <div>
-            <h3 className="font-display text-lg font-semibold text-[#213229]">Church structure</h3>
-            <p className="mt-1 max-w-lg text-sm text-[#65736b]">Manage your main branch profile, branches, and custom levels.</p>
-          </div>
-        </div>
-        <Button onClick={() => setActivePage("Organisation")}>Manage church structure<ArrowRight className="size-4" /></Button>
-      </section>
+      <button
+        type="button"
+        onClick={() => setActivePage("Organisation")}
+        className="panel flex w-full items-center gap-3 p-5 text-left transition-colors hover:border-[var(--brand)]! focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)] sm:p-6"
+      >
+        <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]">
+          <Building2 className="size-5" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-display text-lg font-semibold text-[#213229]">Manage church structure</span>
+          <span className="mt-1 block text-sm text-[#65736b]">Manage your main branch profile, branches, and custom levels.</span>
+        </span>
+        <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-[var(--brand)]" />
+      </button>
 
       <div>
         <section className="panel overflow-hidden">
