@@ -5,12 +5,13 @@ import type { WorkspaceIdentity } from "@/lib/data";
 import { activateChurch, registerWorkspaceOwner, verifyPaidCode } from "@/lib/onboarding";
 import { isSupabaseConfigured, signInWithSupabase, supabase } from "@/lib/supabase";
 import { useAppStore } from "@/store/app-store";
+import { ChurchProfileStep } from "./church-profile-step";
 
 const steps = [
   { title: "Enter your activation code", short: "Activation", description: "Use the code issued after payment and the email it was issued to." },
   { title: "Create your account", short: "Account", description: "Add the name and password you’ll use to sign in." },
   { title: "Choose your responsibilities", short: "Responsibilities", description: "Select any areas you look after in your church." },
-  { title: "Create your church", short: "Church", description: "Enter your church name to open its dashboard." },
+  { title: "Create your church", short: "Church", description: "Enter the name you want to use for your church workspace." },
   { title: "Confirm your email", short: "Confirm email", description: "Open the confirmation link in your email, then return here to finish setup." },
 ];
 
@@ -30,6 +31,7 @@ export function OnboardingPage() {
   const [notice, setNotice] = useState("");
   const [preview, setPreview] = useState(false);
   const [confirmedAccount, setConfirmedAccount] = useState(false);
+  const [createdChurch, setCreatedChurch] = useState<WorkspaceIdentity | null>(null);
 
   const go = (next: number) => {
     setError("");
@@ -37,7 +39,7 @@ export function OnboardingPage() {
     setStep(next);
   };
 
-  async function finish() {
+  async function createChurch() {
     if (preview) {
       const id = `preview-${crypto.randomUUID()}`;
       const workspace: WorkspaceIdentity = {
@@ -45,13 +47,14 @@ export function OnboardingPage() {
         administrator: displayName.trim(), email: "", role: "owner",
       };
       signIn({ userId: id, email: "", administrator: workspace.administrator, role: workspace.role, workspaces: [workspace] }, workspace);
+      setCreatedChurch(workspace);
     } else {
       const { workspace, session } = await activateChurch(code, churchName);
       signIn(session, workspace);
       setCode("");
       setPassword("");
+      setCreatedChurch(workspace);
     }
-    window.location.replace("/dashboard");
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -74,12 +77,12 @@ export function OnboardingPage() {
       } else if (step === 3) {
         if (churchName.trim().length < 2) throw new Error("Enter a church name with at least two characters.");
         if (preview || confirmedAccount) {
-          await finish();
+          await createChurch();
         } else {
           const signedIn = await registerWorkspaceOwner({ email: email.trim(), password, displayName: displayName.trim(), responsibilities });
           if (signedIn) {
             setConfirmedAccount(true);
-            await finish();
+            await createChurch();
           } else go(4);
         }
       } else {
@@ -88,7 +91,7 @@ export function OnboardingPage() {
           if (result.error || !result.data?.session) throw new Error(result.error?.message ?? "Confirm your email before continuing.");
           setConfirmedAccount(true);
         }
-        await finish();
+        await createChurch();
       }
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Something went wrong. Please try again.");
@@ -118,6 +121,8 @@ export function OnboardingPage() {
 
   const current = steps[step];
   const action = ["Verify code", "Continue", "Continue", "Create church", "I’ve confirmed my email"][step];
+
+  if (createdChurch) return <ChurchProfileStep workspace={createdChurch} preview={preview} />;
 
   return (
     <AccessLayout>

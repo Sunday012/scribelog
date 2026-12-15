@@ -25,7 +25,8 @@ import { activities, events } from "@/lib/data";
 import { Button } from "./ui/button";
 import { useAppStore } from "@/store/app-store";
 import { cn } from "@/lib/utils";
-import { isSupabaseConfigured, loadRecentWorkspaceRecords } from "@/lib/supabase";
+import { isSupabaseConfigured } from "@/lib/supabase";
+import { loadChurchProfile, type ChurchProfile } from "@/lib/church-profile";
 
 const dateFormatter = new Intl.DateTimeFormat("en-NG", {
   weekday: "long",
@@ -58,35 +59,34 @@ const startActions = [
 ];
 
 function ChurchWorkspaceOverview({ onCreate }: { onCreate: () => void }) {
-  const { workspace, authSession, moduleRecords, setActivePage } = useAppStore();
+  const { workspace, authSession, setActivePage } = useAppStore();
   const preview = workspace.code.startsWith("preview-");
   const cloud = isSupabaseConfigured && !preview;
-  const [recent, setRecent] = useState<Awaited<ReturnType<typeof loadRecentWorkspaceRecords>> | null>(null);
-  const [loadFailed, setLoadFailed] = useState(false);
+  const localProfile = useAppStore((state) => state.previewChurchProfiles[workspace.code]);
+  const [cloudProfile, setCloudProfile] = useState<ChurchProfile | null>(null);
 
   useEffect(() => {
     if (!cloud) return;
     let current = true;
-    loadRecentWorkspaceRecords(workspace.code).then((records) => {
-      if (current) setRecent(records);
-    }).catch(() => {
-      if (current) setLoadFailed(true);
-    });
+    loadChurchProfile(workspace.code).then((profile) => {
+      if (current) setCloudProfile(profile);
+    }).catch(() => undefined);
     return () => { current = false; };
   }, [cloud, workspace.code]);
 
-  const activity = cloud ? recent ?? [] : moduleRecords
-    .filter((record) => record.workspaceCode === workspace.code)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .slice(0, 5);
+  const profile = cloud ? cloudProfile : localProfile;
 
   return (
     <div className="space-y-6">
       <section className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="mb-2 text-sm font-semibold text-[var(--brand)]">{preview ? "Local preview" : todayLabel}</p>
-          <h2 className="font-display text-3xl font-semibold tracking-[-0.035em] text-[#16271f]">{workspace.name}</h2>
+          <div className="flex flex-wrap items-center gap-3">
+            {profile?.logoDataUrl && <img src={profile.logoDataUrl} alt="Church logo" className="size-12 rounded-lg border border-[#e2e7e3] bg-white object-contain" />}
+            <h2 className="font-display text-3xl font-semibold tracking-[-0.035em] text-[#16271f]">{workspace.name}</h2>
+          </div>
           <p className="mt-2 text-sm text-[#65736b]">Welcome, {authSession?.administrator ?? "Administrator"}.</p>
+          {profile?.address && <p className="mt-1 text-sm text-[#65736b]">{profile.address}</p>}
         </div>
         <Button variant="outline" onClick={onCreate}><Plus className="size-4" />Quick add</Button>
       </section>
@@ -102,7 +102,7 @@ function ChurchWorkspaceOverview({ onCreate }: { onCreate: () => void }) {
         <Button onClick={() => setActivePage("Organisation")}>Manage church structure<ArrowRight className="size-4" /></Button>
       </section>
 
-      <div className="grid gap-5 xl:grid-cols-2">
+      <div>
         <section className="panel overflow-hidden">
           <PanelHeader title="Quick access" description="Open the tools you use most." />
           <ul className="divide-y divide-[#e9eeeb] px-5 pb-3 sm:px-6">
@@ -116,23 +116,6 @@ function ChurchWorkspaceOverview({ onCreate }: { onCreate: () => void }) {
               </li>
             ))}
           </ul>
-        </section>
-        <section className="panel overflow-hidden">
-          <PanelHeader title="Recent records" description="The latest entries in this workspace." />
-          {activity.length > 0 ? (
-            <ul className="divide-y divide-[#e9eeeb] px-5 pb-3 sm:px-6">
-              {activity.map(({ id, page, title }) => (
-                <li key={id} className="flex items-center gap-3 py-3">
-                  <FileText className="size-4 shrink-0 text-[var(--brand)]" aria-hidden />
-                  <span className="min-w-0"><span className="block truncate text-sm font-semibold">{title}</span><span className="block text-xs text-[#65736b]">{page}</span></span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p role="status" className="mx-5 mb-5 rounded-xl bg-[#f5f7f5] p-4 text-sm text-[#65736b] sm:mx-6">
-              {loadFailed ? "Couldn’t load recent records." : cloud && !recent ? "Loading recent records…" : "No records yet. New entries will appear here as you use the workspace."}
-            </p>
-          )}
         </section>
       </div>
     </div>

@@ -3,6 +3,7 @@ import { persist } from "zustand/middleware";
 import { defaultHierarchyLevels, workspaces, type HierarchyLevel, type WorkspaceIdentity } from "@/lib/data";
 import { seedAuditEntries, seedModuleRecords, type AuditEntry, type ModuleRecord } from "@/lib/workflows";
 import { syncModuleRecord, syncRecordStatus } from "@/lib/supabase";
+import type { ChurchProfile } from "@/lib/church-profile";
 
 export type Accent = "forest" | "indigo" | "terracotta" | "plum";
 
@@ -22,6 +23,7 @@ interface AppState {
   auditEntries: AuditEntry[];
   hierarchyLevels: HierarchyLevel[];
   workspaceHierarchies: Record<string, HierarchyLevel[]>;
+  previewChurchProfiles: Record<string, ChurchProfile>;
   setActivePage: (page: string) => void;
   setAccent: (accent: Accent) => void;
   setWorkspace: (workspace: AppState["workspace"]) => void;
@@ -31,6 +33,7 @@ interface AppState {
   addModuleRecord: (record: Omit<ModuleRecord, "id" | "reference" | "createdAt">) => Promise<ModuleRecord>;
   updateRecordStatus: (id: string, status: ModuleRecord["status"]) => void;
   setHierarchy: (workspaceCode: string, levels: HierarchyLevel[]) => void;
+  setPreviewChurchProfile: (workspaceCode: string, profile: ChurchProfile) => void;
 }
 
 export const useAppStore = create<AppState>()(
@@ -45,6 +48,10 @@ export const useAppStore = create<AppState>()(
       auditEntries: seedAuditEntries,
       hierarchyLevels: defaultHierarchyLevels,
       workspaceHierarchies: {},
+      previewChurchProfiles: {},
+      setPreviewChurchProfile: (workspaceCode, profile) => set((state) => ({
+        previewChurchProfiles: { ...state.previewChurchProfiles, [workspaceCode]: profile },
+      })),
       setActivePage: (activePage) => set({ activePage, sidebarOpen: false }),
       setAccent: (accent) => set({ accent }),
       setWorkspace: (workspace) => set((state) => ({ workspace, hierarchyLevels: state.workspaceHierarchies[workspace.code] ?? defaultHierarchyLevels })),
@@ -100,6 +107,6 @@ export const useAppStore = create<AppState>()(
         ...(state.workspace.code === workspaceCode ? { hierarchyLevels: levels } : {}),
       })),
     }),
-    { name: "scribe-log-preferences", partialize: ({ activePage, accent, workspace, authSession, moduleRecords, auditEntries, hierarchyLevels, workspaceHierarchies }) => ({ activePage, accent, workspace, authSession, moduleRecords, auditEntries, hierarchyLevels, workspaceHierarchies }) },
+    { name: "scribe-log-preferences", partialize: ({ activePage, accent, workspace, authSession, moduleRecords, auditEntries, hierarchyLevels, workspaceHierarchies, previewChurchProfiles }) => ({ activePage, accent, workspace, authSession, moduleRecords, auditEntries, hierarchyLevels, workspaceHierarchies, previewChurchProfiles }) },
   ),
 );
