@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Check, ChevronDown, Download, FileAudio, FileDown, FileText, Filter, History, Network, Paperclip, Plus, Search, ShieldCheck, Trash2, UsersRound, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Download, FileAudio, FileDown, FileText, Filter, History, Network, Paperclip, Plus, Search, ShieldCheck, Trash2, UsersRound, X } from "lucide-react";
 import { defaultHierarchyLevels, isRootWorkspace, type HierarchyLevel, type WorkspaceIdentity } from "@/lib/data";
 import { workflowsFor, type AuditEntry, type ModuleRecord, type RecordStatus, type WorkflowDefinition } from "@/lib/workflows";
 import { cn } from "@/lib/utils";
@@ -206,19 +206,34 @@ function StructureDesigner({ levels, workspace, canEdit, unitRecords }: {
     setDraft(reordered);
   };
 
+  const path = levels.map((level) => level.name).join(" → ");
+  const rowClass = "panel flex w-full items-center gap-3 px-4 py-3 text-left sm:px-5";
+  const rowContents = <>
+    <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--brand-soft)] text-[var(--brand)]">
+      <Network className="size-4" />
+    </span>
+    <span className="min-w-0 flex-1">
+      <span className="block text-sm font-semibold text-[#24352c]">Church structure</span>
+      <span className="block truncate text-xs text-[#65736b]" title={path}>{path}</span>
+    </span>
+  </>;
+
   return (
     <Sheet open={open} onOpenChange={changeOpen}>
-      <section className="panel flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--brand-soft)] text-[var(--brand)]"><Network className="size-4" /></span>
-          <div className="min-w-0">
-            <h3 className="text-sm font-semibold text-[#24352c]">Church structure</h3>
-            <p className="truncate text-xs text-[#65736b]" title={levels.map((level) => level.name).join(" → ")}>{levels.map((level) => level.name).join(" → ")}</p>
-          </div>
-        </div>
-        {canEdit && <SheetTrigger asChild><Button variant="outline">Edit structure</Button></SheetTrigger>}
-        <span className="sr-only" role="status">{!open ? message : ""}</span>
-      </section>
+      {canEdit ? (
+        <SheetTrigger asChild>
+          <button
+            type="button"
+            className={cn(rowClass, "cursor-pointer transition-colors hover:border-[var(--brand)]! focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]")}
+          >
+            {rowContents}
+            <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-[var(--brand)]" />
+          </button>
+        </SheetTrigger>
+      ) : (
+        <section aria-label="Church structure" className={rowClass}>{rowContents}</section>
+      )}
+      <span className="sr-only" role="status">{!open ? message : ""}</span>
       <SheetContent title="Structure designer" description="Rename or add the levels your church uses, from the top level to local units." closeDisabled={saving}>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
           <ol className="space-y-2">
