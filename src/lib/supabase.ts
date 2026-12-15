@@ -67,6 +67,17 @@ export async function loadOrganisationRecords(workspaceCode: string): Promise<Mo
   }));
 }
 
+export async function loadRecentWorkspaceRecords(workspaceCode: string): Promise<Array<Pick<ModuleRecord, "id" | "page" | "title" | "createdAt">>> {
+  if (!supabase) return [];
+  const { data, error } = await supabase.from("records")
+    .select("id, module, title, created_at")
+    .eq("workspace_code", workspaceCode)
+    .order("created_at", { ascending: false })
+    .limit(5);
+  if (error) throw error;
+  return (data ?? []).map((row) => ({ id: row.id, page: row.module, title: row.title, createdAt: row.created_at }));
+}
+
 export async function signOutFromSupabase() {
   if (!supabase) return;
   await supabase.auth.signOut();

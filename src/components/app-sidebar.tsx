@@ -1,6 +1,7 @@
+import { useId, useState } from "react";
 import { ChevronDown, ChevronsUpDown, LogOut, X } from "lucide-react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { navigationFor } from "@/lib/data";
+import { navigationFor, type NavGroup } from "@/lib/data";
 import { cn } from "@/lib/utils";
 import { useAppStore } from "@/store/app-store";
 import { Button } from "./ui/button";
@@ -17,8 +18,8 @@ export function AppSidebar({ open, onClose }: { open: boolean; onClose: () => vo
     window.location.assign("/returning");
   };
   return <>
-    {open && <button className="fixed inset-0 z-40 bg-[#0d211a]/45 backdrop-blur-sm lg:hidden" onClick={onClose} aria-label="Close navigation" />}
-    <aside className={cn("fixed inset-y-0 left-0 z-50 flex w-[264px] flex-col border-r border-white/10 bg-[#173f35] text-white transition-transform duration-300 lg:translate-x-0", open ? "translate-x-0" : "-translate-x-full")}>
+    {open && <button className="fixed inset-0 z-40 bg-[var(--sidebar-scrim)] backdrop-blur-sm lg:hidden" onClick={onClose} aria-label="Close navigation" />}
+    <aside className={cn("fixed inset-y-0 left-0 z-50 flex w-[264px] flex-col border-r border-white/10 bg-[var(--sidebar-surface)] text-white transition-transform duration-300 lg:translate-x-0", open ? "translate-x-0" : "-translate-x-full")}>
       <div className="flex h-[72px] items-center gap-3 border-b border-white/10 px-5">
         <Logo />
         <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close menu" className="ml-auto text-white/60 hover:bg-white/10 hover:text-white lg:hidden"><X className="size-5" /></Button>
@@ -34,8 +35,10 @@ export function AppSidebar({ open, onClose }: { open: boolean; onClose: () => vo
         </DropdownMenu.Root>
       </div>
 
-      <nav className="scrollbar-none flex-1 overflow-y-auto px-3 py-2">
-        {navigation.map((group) => <div key={group.label} className="mb-3"><div className="mb-1 px-3 text-[9px] font-bold uppercase tracking-[0.16em] text-white/35">{group.label}</div><div className="space-y-0.5">{group.items.map((item) => { const active = item.label === activePage; return <button key={item.label} onClick={() => setActivePage(item.label)} className={cn("group flex h-9 w-full items-center gap-3 rounded-xl border px-3 text-[13px] font-medium transition", active ? "border-white/20 bg-[var(--brand-soft)] text-[var(--brand)] shadow-sm" : "border-transparent text-white/68 hover:bg-white/[0.07] hover:text-white")}><item.icon className={cn("size-[17px]", active ? "text-[var(--brand)]" : "text-white/50 group-hover:text-white/80")} /><span className="flex-1 text-left">{item.label}</span>{item.count && <span className={cn("rounded-full px-1.5 py-0.5 text-[9px] font-bold", active ? "bg-white/80 text-[var(--brand)]" : "bg-white/10 text-white/60")}>{item.count}</span>}</button>; })}</div></div>)}
+      <nav aria-label="Dashboard navigation" className="scrollbar-none flex-1 overflow-y-auto px-3 py-2">
+        {navigation.map((group) => (
+          <SidebarGroup key={group.label} group={group} activePage={activePage} onSelect={setActivePage} />
+        ))}
       </nav>
 
       <div className="border-t border-white/10 p-3">
@@ -43,6 +46,51 @@ export function AppSidebar({ open, onClose }: { open: boolean; onClose: () => vo
       </div>
     </aside>
   </>;
+}
+
+function SidebarGroup({ group, activePage, onSelect }: {
+  group: NavGroup;
+  activePage: string;
+  onSelect: (page: string) => void;
+}) {
+  const contentId = useId();
+  const [expanded, setExpanded] = useState(() => ["Workspace", "Administration"].includes(group.label));
+  const containsCurrentPage = group.items.some((item) => item.label === activePage);
+
+  return (
+    <div className="mb-2">
+      <button
+        type="button"
+        aria-expanded={expanded}
+        aria-controls={contentId}
+        onClick={() => setExpanded((current) => !current)}
+        className="flex min-h-9 w-full items-center gap-2 rounded-lg px-3 text-left text-[10px] font-bold uppercase tracking-[0.14em] text-white/65 transition hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white/80"
+      >
+        <span className="flex-1">{group.label}</span>
+        {!expanded && containsCurrentPage && <span className="size-1.5 rounded-full bg-[#e0b864]" aria-label="Contains current page" />}
+        <ChevronDown aria-hidden className={cn("size-3.5 motion-safe:transition-transform", !expanded && "-rotate-90")} />
+      </button>
+      <ul id={contentId} hidden={!expanded} className="mt-0.5 space-y-0.5">
+        {group.items.map((item) => {
+          const active = item.label === activePage;
+          return (
+            <li key={item.label}>
+              <button
+                type="button"
+                aria-current={active ? "page" : undefined}
+                onClick={() => onSelect(item.label)}
+                className={cn("group flex h-9 w-full items-center gap-3 rounded-xl border px-3 text-[13px] font-medium transition", active ? "border-white/20 bg-[var(--brand-soft)] text-[var(--brand)] shadow-sm" : "border-transparent text-white/68 hover:bg-white/[0.07] hover:text-white")}
+              >
+                <item.icon aria-hidden className={cn("size-[17px]", active ? "text-[var(--brand)]" : "text-white/50 group-hover:text-white/80")} />
+                <span className="flex-1 text-left">{item.label}</span>
+                {item.count && <span className={cn("rounded-full px-1.5 py-0.5 text-[9px] font-bold", active ? "bg-white/80 text-[var(--brand)]" : "bg-white/10 text-white/60")}>{item.count}</span>}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
 }
 
 function Logo() {

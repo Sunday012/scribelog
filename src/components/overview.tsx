@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
   ArrowDownRight,
   ArrowRight,
@@ -24,6 +25,7 @@ import { activities, events } from "@/lib/data";
 import { Button } from "./ui/button";
 import { useAppStore } from "@/store/app-store";
 import { cn } from "@/lib/utils";
+import { isSupabaseConfigured, loadRecentWorkspaceRecords } from "@/lib/supabase";
 
 const dateFormatter = new Intl.DateTimeFormat("en-NG", {
   weekday: "long",
@@ -48,24 +50,99 @@ function overviewFor(level: string) {
   return overviewByLevel[level] ?? { metrics: [["Total people", "—", "—", `Across this ${level.toLowerCase()}`], ["Connected units", "—", "—", "Using your structure"], ["Attendance rate", "—", "—", "No data yet"], ["Returns", "—", "—", "No submissions yet"]], structure: [["Child units", "0", "Set up in Organisation"], ["Workers", "0", "Add staff records"], ["Records", "0", "Start with a module"]] };
 }
 
+const startActions = [
+  { title: "People", description: "Build your membership register.", icon: UsersRound },
+  { title: "Attendance", description: "Open service and meeting registers.", icon: CalendarDays },
+  { title: "Finance", description: "Open your account books and returns.", icon: Banknote },
+  { title: "Documents", description: "Organise files and media.", icon: FileText },
+];
+
+function ChurchWorkspaceOverview({ onCreate }: { onCreate: () => void }) {
+  const { workspace, authSession, moduleRecords, setActivePage } = useAppStore();
+  const preview = workspace.code.startsWith("preview-");
+  const cloud = isSupabaseConfigured && !preview;
+  const [recent, setRecent] = useState<Awaited<ReturnType<typeof loadRecentWorkspaceRecords>> | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+
+  useEffect(() => {
+    if (!cloud) return;
+    let current = true;
+    loadRecentWorkspaceRecords(workspace.code).then((records) => {
+      if (current) setRecent(records);
+    }).catch(() => {
+      if (current) setLoadFailed(true);
+    });
+    return () => { current = false; };
+  }, [cloud, workspace.code]);
+
+  const activity = cloud ? recent ?? [] : moduleRecords
+    .filter((record) => record.workspaceCode === workspace.code)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, 5);
+
+  return (
+    <div className="space-y-6">
+      <section className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="mb-2 text-sm font-semibold text-[var(--brand)]">{preview ? "Local preview" : todayLabel}</p>
+          <h2 className="font-display text-3xl font-semibold tracking-[-0.035em] text-[#16271f]">{workspace.name}</h2>
+          <p className="mt-2 text-sm text-[#65736b]">Welcome, {authSession?.administrator ?? "Administrator"}.</p>
+        </div>
+        <Button variant="outline" onClick={onCreate}><Plus className="size-4" />Quick add</Button>
+      </section>
+
+      <section className="panel flex flex-col items-start justify-between gap-5 p-5 sm:flex-row sm:items-center sm:p-6">
+        <div className="flex items-start gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]"><Building2 className="size-5" /></span>
+          <div>
+            <h3 className="font-display text-lg font-semibold text-[#213229]">Church structure</h3>
+            <p className="mt-1 max-w-lg text-sm text-[#65736b]">Manage your headquarters profile, branches, and custom levels.</p>
+          </div>
+        </div>
+        <Button onClick={() => setActivePage("Organisation")}>Manage church structure<ArrowRight className="size-4" /></Button>
+      </section>
+
+      <div className="grid gap-5 xl:grid-cols-2">
+        <section className="panel overflow-hidden">
+          <PanelHeader title="Quick access" description="Open the tools you use most." />
+          <ul className="divide-y divide-[#e9eeeb] px-5 pb-3 sm:px-6">
+            {startActions.map(({ title, description, icon: Icon }) => (
+              <li key={title}>
+                <button type="button" onClick={() => setActivePage(title)} className="flex w-full items-center gap-3 rounded-lg px-2 py-3 text-left hover:bg-[var(--brand-soft)]">
+                  <Icon className="size-4 shrink-0 text-[var(--brand)]" aria-hidden />
+                  <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{title}</span><span className="block text-xs text-[#65736b]">{description}</span></span>
+                  <ChevronRight className="size-4 shrink-0 text-[#65736b]" aria-hidden />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section className="panel overflow-hidden">
+          <PanelHeader title="Recent records" description="The latest entries in this workspace." />
+          {activity.length > 0 ? (
+            <ul className="divide-y divide-[#e9eeeb] px-5 pb-3 sm:px-6">
+              {activity.map(({ id, page, title }) => (
+                <li key={id} className="flex items-center gap-3 py-3">
+                  <FileText className="size-4 shrink-0 text-[var(--brand)]" aria-hidden />
+                  <span className="min-w-0"><span className="block truncate text-sm font-semibold">{title}</span><span className="block text-xs text-[#65736b]">{page}</span></span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p role="status" className="mx-5 mb-5 rounded-xl bg-[#f5f7f5] p-4 text-sm text-[#65736b] sm:mx-6">
+              {loadFailed ? "Couldn’t load recent records." : cloud && !recent ? "Loading recent records…" : "No records yet. New entries will appear here as you use the workspace."}
+            </p>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}
+
 export function Overview({ onCreate }: { onCreate: () => void }) {
   const { workspace, authSession, setActivePage } = useAppStore();
-  const preview = workspace.code.startsWith("preview-");
-  if (preview || workspace.code.startsWith("church-")) {
-    return <div className="space-y-6">
-      <section>
-        {preview && <p className="mb-2 text-sm font-semibold text-[var(--brand)]">Local preview</p>}
-        <h2 className="font-display text-3xl font-semibold tracking-[-0.035em] text-[#16271f]">{workspace.name}</h2>
-        <p className="mt-2 text-sm text-[#718078]">Welcome, {authSession?.administrator ?? "Administrator"}.</p>
-      </section>
-      <section className="panel flex flex-col items-start justify-between gap-5 p-5 sm:flex-row sm:items-center sm:p-6">
-        <div>
-          <h3 className="font-display text-lg font-semibold text-[#213229]">Church structure</h3>
-          <p className="mt-1 max-w-lg text-sm text-[#65736b]">Add your headquarters profile, branches, and any other levels your church uses.</p>
-        </div>
-        <Button onClick={() => setActivePage("Organisation")}><Building2 className="size-4" />Manage church structure</Button>
-      </section>
-    </div>;
+  if (workspace.code.startsWith("preview-") || workspace.code.startsWith("church-")) {
+    return <ChurchWorkspaceOverview key={workspace.code} onCreate={onCreate} />;
   }
   const overview = overviewFor(workspace.level);
   return <div className="space-y-6">
