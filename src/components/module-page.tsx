@@ -9,6 +9,7 @@ import { isSupabaseConfigured, loadOrganisationRecords, loadWorkspaceHierarchy, 
 import { Button } from "./ui/button";
 import { Dialog, DialogContent, DialogHeader } from "./ui/dialog";
 import { Sheet, SheetClose, SheetContent, SheetTrigger } from "./ui/sheet";
+import { GeneralInformation } from "./workspace-church-profile";
 
 const pageCopy: Record<string, { title: string; description: string; action: string }> = {
   Organisation: { title: "Church organisation", description: "Define your own structure, then manage your main branch, other church units and transfers.", action: "Add church unit" },
@@ -117,9 +118,12 @@ export function ModulePage({ page }: { page: string }) {
       }}><Plus className="size-4" />{activeWorkflow === "hq" ? "Add main branch profile" : copy.action}</Button>
     </section>
 
-    {organisation && (organisationReady
-      ? <StructureDesigner levels={hierarchyLevels} workspace={workspace} canEdit={canEdit} unitRecords={unitRecords} />
-      : <p role="status">{remote?.error ?? "Loading church structure…"}</p>)}
+    {organisation && <div className="space-y-2">
+      {organisationReady
+        ? <StructureDesigner levels={hierarchyLevels} workspace={workspace} canEdit={canEdit} unitRecords={unitRecords} />
+        : <p role="status">{remote?.error ?? "Loading church structure…"}</p>}
+      <GeneralInformation key={workspace.code} workspace={workspace} />
+    </div>}
 
     <section aria-label={`${page} workflows`} className={organisation ? "flex flex-wrap gap-1 rounded-xl border border-[#e1e7e3] bg-white p-1.5" : "grid gap-2 sm:grid-cols-2 xl:grid-cols-4"}>
       {workflows.map((workflow) => {
