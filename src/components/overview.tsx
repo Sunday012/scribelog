@@ -39,16 +39,18 @@ const quickLogs = [
   { label: "Register", detail: "Open the people register", icon: ScrollText, page: "People" },
 ];
 
-const overviewByLevel = {
-  Field: { metrics: [["Total people", "4,284", "8.2%", "Across the field"], ["Areas", "12", "3 new", "24 districts"], ["Attendance rate", "78.4%", "2.1%", "Field average"], ["Monthly returns", "₦8.42m", "5.4%", "91% submitted"]], structure: [["Areas", "12", "All active"], ["Districts", "24", "2 pending review"], ["Assemblies", "50", "4 new this year"]] },
-  Area: { metrics: [["Area members", "1,184", "6.4%", "Across Akure Area"], ["Districts", "6", "1 new", "18 assemblies"], ["Attendance rate", "81.2%", "3.0%", "Area average"], ["District returns", "₦2.18m", "4.8%", "5 of 6 submitted"]], structure: [["Districts", "6", "All connected"], ["Assemblies", "18", "1 pending review"], ["Area officers", "32", "3 appointments due"]] },
-  District: { metrics: [["District members", "486", "4.1%", "Across Owo District"], ["Assemblies", "7", "1 new", "All connected"], ["Attendance rate", "84.6%", "1.7%", "District average"], ["Assembly returns", "₦684k", "2.2%", "6 of 7 submitted"]], structure: [["Assemblies", "7", "All active"], ["Ministers", "14", "1 on leave"], ["Local officers", "48", "2 reviews due"]] },
-  Assembly: { metrics: [["Local members", "214", "5.8%", "Victory Assembly"], ["Departments", "8", "1 new", "All active"], ["Sunday attendance", "186", "4.3%", "Latest service"], ["Local account", "₦248k", "7.1%", "This month"]], structure: [["Departments", "8", "All active"], ["Workers", "36", "2 on leave"], ["Families", "72", "4 new this year"]] },
-} as const;
+const overviewByLevel: Record<string, { metrics: [string, string, string, string][]; structure: [string, string, string][] }> = {
+  Headquarters: { metrics: [["Total people", "4,284", "8.2%", "Across the church"], ["Connected units", "12", "3 new", "Under headquarters"], ["Attendance rate", "78.4%", "2.1%", "Overall average"], ["Monthly returns", "₦8.42m", "5.4%", "91% submitted"]], structure: [["Branches", "12", "All active"], ["Ministers & staff", "84", "2 pending review"], ["Units on structure", "50", "Configured by you"]] },
+  Branch: { metrics: [["Branch members", "214", "5.8%", "In this branch"], ["Departments", "8", "1 new", "All active"], ["Sunday attendance", "186", "4.3%", "Latest service"], ["Local account", "₦248k", "7.1%", "This month"]], structure: [["Departments", "8", "All active"], ["Workers", "36", "2 on leave"], ["Families", "72", "4 new this year"]] },
+};
+
+function overviewFor(level: string) {
+  return overviewByLevel[level] ?? { metrics: [["Total people", "—", "—", `Across this ${level.toLowerCase()}`], ["Connected units", "—", "—", "Using your structure"], ["Attendance rate", "—", "—", "No data yet"], ["Returns", "—", "—", "No submissions yet"]], structure: [["Child units", "0", "Set up in Organisation"], ["Workers", "0", "Add staff records"], ["Records", "0", "Start with a module"]] };
+}
 
 export function Overview({ onCreate }: { onCreate: () => void }) {
   const { workspace, authSession, setActivePage } = useAppStore();
-  const overview = overviewByLevel[workspace.level];
+  const overview = overviewFor(workspace.level);
   return <div className="space-y-6">
     <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
       <div><div className="mb-2 inline-flex rounded-full bg-[var(--brand-soft)] px-3 py-1 text-[9px] font-black uppercase tracking-[0.14em] text-[var(--brand)]">{workspace.level} command workspace</div><p className="mb-1 text-sm font-medium text-[#78847d]">{todayLabel}</p><h2 className="font-display text-2xl font-semibold tracking-[-0.035em] text-[#16271f] sm:text-[28px]">Good evening, {authSession?.administrator.split(" ")[0] ?? "Administrator"}.</h2><p className="mt-1.5 text-sm text-[#718078]">Here’s what’s happening across {workspace.name}.</p></div>

@@ -8,7 +8,7 @@ import { useAppStore } from "@/store/app-store";
 
 export function LoginPage() {
   const signInToStore = useAppStore((state) => state.signIn);
-  const [level, setLevel] = useState<WorkspaceLevel>(() => parseWorkspaceLevel(typeof window === "undefined" ? undefined : new URLSearchParams(window.location.search).get("level") ?? undefined) ?? "Field");
+  const [level, setLevel] = useState<WorkspaceLevel>(() => parseWorkspaceLevel(typeof window === "undefined" ? undefined : new URLSearchParams(window.location.search).get("level") ?? undefined) ?? "Headquarters");
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -42,9 +42,12 @@ export function LoginPage() {
           setAuthError(membershipResult.error.message);
           return;
         }
-        const accessibleWorkspace = membershipResult.workspaces.find((item) => item.level === level && (!fac || item.code.toLowerCase() === fac.trim().toLowerCase()));
+        const code = fac.trim().toLowerCase();
+        const accessibleWorkspace = code
+          ? membershipResult.workspaces.find((item) => [item.code, item.authorizationCode].some((value) => value?.toLowerCase() === code))
+          : membershipResult.workspaces[0];
         if (!accessibleWorkspace || !result.data?.user) {
-          setAuthError(`This account does not have access to the requested ${level} workspace${fac ? " or the authorisation code is incorrect" : ""}.`);
+          setAuthError("No matching workspace was found for this account.");
           return;
         }
         signInToStore({ userId: result.data.user.id, email: result.data.user.email ?? email, administrator: accessibleWorkspace.administrator, role: accessibleWorkspace.role, workspaces: membershipResult.workspaces }, accessibleWorkspace);
@@ -55,7 +58,7 @@ export function LoginPage() {
         }
         signInToStore({ userId: `demo-${levelSlug(level)}`, email, administrator: expectedWorkspace.administrator, role: expectedWorkspace.role, workspaces: [expectedWorkspace] }, expectedWorkspace);
       }
-      window.location.assign(`/workspace/${levelSlug(level)}`);
+      window.location.assign(result.configured ? "/dashboard" : `/workspace/${levelSlug(level)}`);
     } finally {
       setSubmitting(false);
     }
@@ -92,18 +95,18 @@ export function LoginPage() {
             </div>
 
             <form onSubmit={signIn} className="space-y-4">
-              <fieldset>
-                <legend className="mb-2 text-xs font-bold text-[#4f5e56]">Choose your church level</legend>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {!isSupabaseConfigured && <fieldset>
+                <legend className="mb-2 text-xs font-bold text-[#4f5e56]">Choose a workspace</legend>
+                <div className="grid grid-cols-2 gap-2">
                   {workspaces.map((item) => <button key={item.level} type="button" aria-pressed={level === item.level} onClick={() => { setLevel(item.level); setEmail(""); setPassword(""); setFac(""); setAuthError(""); }} className={`rounded-xl border px-2 py-2.5 text-center text-[11px] font-bold transition ${level === item.level ? "border-[var(--brand)] bg-[var(--brand)] text-white shadow-sm" : "border-[#d8e0da] bg-[#f9faf9] text-[#65736b] hover:border-[var(--brand)]/40"}`}><Landmark className="mx-auto mb-1 size-4" />{item.level}</button>)}
                 </div>
-              </fieldset>
+              </fieldset>}
               <LoginField label="Email or username" icon={Mail} type="email" value={email} onChange={setEmail} placeholder="admin@church.org" autoComplete="username" />
               <div className="block">
                 <label htmlFor="login-password" className="mb-1.5 block text-xs font-bold text-[#4f5e56]">Password</label>
                 <span className="relative block"><LockKeyhole className="absolute left-3.5 top-1/2 size-[17px] -translate-y-1/2 text-[#8b9790]" /><input id="login-password" required type={showPassword ? "text" : "password"} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" autoComplete="current-password" className="h-12 w-full rounded-xl border border-[#d8e0da] bg-[#f9faf9] pl-11 pr-11 text-sm outline-none transition placeholder:text-[#a8b0ab] focus:border-[var(--brand)] focus:bg-white focus:ring-4 focus:ring-[var(--brand)]/10" /><button type="button" onClick={() => setShowPassword((current) => !current)} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-[#89958e] hover:bg-[#edf2ee]" aria-label={showPassword ? "Hide password" : "Show password"}>{showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}</button></span>
               </div>
-              <LoginField label={`${level} authorisation code`} hint="Identifies the workspace" icon={KeyRound} value={fac} onChange={setFac} placeholder="FAC-XX-0000" autoComplete="off" required />
+              <LoginField label="Workspace authorisation code" hint={isSupabaseConfigured ? "Optional" : "Identifies the church unit"} icon={KeyRound} value={fac} onChange={setFac} placeholder="SL-XX-0000" autoComplete="off" required={!isSupabaseConfigured} />
 
               <div className="flex items-center justify-between gap-3 py-1">
                 <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[#68766e]"><input type="checkbox" defaultChecked className="size-4 rounded accent-[var(--brand)]" />Keep me signed in</label>
@@ -113,7 +116,7 @@ export function LoginPage() {
               {authError && <div role="alert" className="rounded-xl bg-[#f8e9e6] px-3 py-2.5 text-xs leading-5 text-[#a44e40]">{authError}</div>}
 
               <Button type="submit" disabled={submitting} className="h-12 w-full text-[15px]">{submitting ? "Signing in…" : "Sign in to Scribe Log"} {!submitting && <ArrowRight className="size-4" />}</Button>
-              <button type="button" onClick={useDemoAccess} className="w-full rounded-xl border border-[#d8e0da] bg-white py-3 text-sm font-semibold text-[#4c5b53] transition hover:border-[var(--brand)]/35 hover:bg-[var(--brand-soft)] hover:text-[var(--brand)]">Load {level} demo</button>
+              {!isSupabaseConfigured && <button type="button" onClick={useDemoAccess} className="w-full rounded-xl border border-[#d8e0da] bg-white py-3 text-sm font-semibold text-[#4c5b53] transition hover:border-[var(--brand)]/35 hover:bg-[var(--brand-soft)] hover:text-[var(--brand)]">Load {level} demo</button>}
             </form>
 
             <div className="mt-8 flex items-center justify-center gap-2 text-[11px] text-[#8b958f]"><ShieldCheck className="size-4 text-[var(--brand)]" />Protected church records · Role-based access</div>
@@ -133,7 +136,7 @@ export function LoginPage() {
             <div className="max-w-[470px] pb-1 lg:pb-6">
               <div className="mb-4 hidden size-12 place-items-center rounded-2xl bg-white/10 text-[#efca7d] lg:grid"><ShieldCheck className="size-6" /></div>
               <h2 className="font-display text-2xl font-semibold leading-tight tracking-[-0.035em] sm:text-3xl lg:text-[40px]">One faithful record.<br /><span className="text-[#e5c36f]">Every church unit.</span></h2>
-              <p className="mt-3 max-w-md text-sm leading-6 text-white/62 lg:mt-5 lg:text-[15px] lg:leading-7">Connect fields, areas, districts and assemblies in one secure administration workspace.</p>
+              <p className="mt-3 max-w-md text-sm leading-6 text-white/62 lg:mt-5 lg:text-[15px] lg:leading-7">Start with headquarters and branches, then name and arrange every level to match the way your church is organised.</p>
               <div className="mt-6 hidden grid-cols-3 gap-3 lg:grid">
                 {["People", "Finance", "Ministry"].map((label) => <div key={label} className="rounded-xl border border-white/10 bg-white/[0.06] px-3 py-3 text-xs font-semibold text-white/70">{label}</div>)}
               </div>

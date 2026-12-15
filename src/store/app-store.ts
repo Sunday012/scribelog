@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { workspaces, type WorkspaceIdentity } from "@/lib/data";
+import { defaultHierarchyLevels, workspaces, type HierarchyLevel, type WorkspaceIdentity } from "@/lib/data";
 import { seedAuditEntries, seedModuleRecords, type AuditEntry, type ModuleRecord } from "@/lib/workflows";
 import { syncModuleRecord, syncRecordStatus } from "@/lib/supabase";
 
@@ -20,14 +20,17 @@ interface AppState {
   sidebarOpen: boolean;
   moduleRecords: ModuleRecord[];
   auditEntries: AuditEntry[];
+  hierarchyLevels: HierarchyLevel[];
+  workspaceHierarchies: Record<string, HierarchyLevel[]>;
   setActivePage: (page: string) => void;
   setAccent: (accent: Accent) => void;
   setWorkspace: (workspace: AppState["workspace"]) => void;
   signIn: (session: NonNullable<AppState["authSession"]>, workspace: WorkspaceIdentity) => void;
   signOut: () => void;
   setSidebarOpen: (open: boolean) => void;
-  addModuleRecord: (record: Omit<ModuleRecord, "id" | "reference" | "createdAt">) => ModuleRecord;
+  addModuleRecord: (record: Omit<ModuleRecord, "id" | "reference" | "createdAt">) => Promise<ModuleRecord>;
   updateRecordStatus: (id: string, status: ModuleRecord["status"]) => void;
+  setHierarchy: (workspaceCode: string, levels: HierarchyLevel[]) => void;
 }
 
 export const useAppStore = create<AppState>()(
@@ -40,32 +43,37 @@ export const useAppStore = create<AppState>()(
       sidebarOpen: false,
       moduleRecords: seedModuleRecords,
       auditEntries: seedAuditEntries,
+      hierarchyLevels: defaultHierarchyLevels,
+      workspaceHierarchies: {},
       setActivePage: (activePage) => set({ activePage, sidebarOpen: false }),
       setAccent: (accent) => set({ accent }),
-      setWorkspace: (workspace) => set({ workspace }),
-      signIn: (authSession, workspace) => set({ authSession, workspace, activePage: "Overview" }),
-      signOut: () => set({ authSession: null, workspace: workspaces[0], activePage: "Overview" }),
+      setWorkspace: (workspace) => set((state) => ({ workspace, hierarchyLevels: state.workspaceHierarchies[workspace.code] ?? defaultHierarchyLevels })),
+      signIn: (authSession, workspace) => set((state) => ({ authSession, workspace, activePage: "Overview", hierarchyLevels: state.workspaceHierarchies[workspace.code] ?? defaultHierarchyLevels })),
+      signOut: () => set({ authSession: null, workspace: workspaces[0], activePage: "Overview", hierarchyLevels: defaultHierarchyLevels }),
       setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
-      addModuleRecord: (record) => {
+      addModuleRecord: async (record) => {
         const sequence = Date.now().toString().slice(-6);
+        const { workspace, authSession } = get();
         const created: ModuleRecord = {
           ...record,
-          id: `record-${sequence}`,
+          workspaceCode: workspace.code,
+          id: crypto.randomUUID(),
           reference: `${record.page.slice(0, 3).toUpperCase()}-${sequence}`,
           createdAt: new Date().toISOString(),
         };
+        if (record.page === "Organisation") await syncModuleRecord(created, workspace.code, true);
         set((state) => ({
           moduleRecords: [created, ...state.moduleRecords],
           auditEntries: [{
             id: `audit-${sequence}`,
             action: `Created ${record.workflow.replaceAll("-", " ")}`,
-            actor: get().authSession?.administrator ?? "Workspace administrator",
+            actor: authSession?.administrator ?? "Workspace administrator",
             page: record.page,
             detail: `${record.title} · ${created.reference}`,
             occurredAt: created.createdAt,
           }, ...state.auditEntries],
         }));
-        void syncModuleRecord(created, get().workspace.code);
+        if (record.page !== "Organisation") void syncModuleRecord(created, workspace.code);
         return created;
       },
       updateRecordStatus: (id, status) => {
@@ -87,7 +95,11 @@ export const useAppStore = create<AppState>()(
         });
         void syncRecordStatus(id, status);
       },
+      setHierarchy: (workspaceCode, levels) => set((state) => ({
+        workspaceHierarchies: { ...state.workspaceHierarchies, [workspaceCode]: levels },
+        ...(state.workspace.code === workspaceCode ? { hierarchyLevels: levels } : {}),
+      })),
     }),
-    { name: "scribe-log-preferences", partialize: ({ activePage, accent, workspace, authSession, moduleRecords, auditEntries }) => ({ activePage, accent, workspace, authSession, moduleRecords, auditEntries }) },
+    { name: "scribe-log-preferences", partialize: ({ activePage, accent, workspace, authSession, moduleRecords, auditEntries, hierarchyLevels, workspaceHierarchies }) => ({ activePage, accent, workspace, authSession, moduleRecords, auditEntries, hierarchyLevels, workspaceHierarchies }) },
   ),
 );

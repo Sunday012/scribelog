@@ -17,7 +17,18 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-export type WorkspaceLevel = "Field" | "Area" | "District" | "Assembly";
+export type WorkspaceLevel = string;
+
+export interface HierarchyLevel {
+  id: string;
+  name: string;
+  description: string;
+}
+
+export const defaultHierarchyLevels: HierarchyLevel[] = [
+  { id: "headquarters", name: "Headquarters", description: "The central administrative and oversight unit" },
+  { id: "branch", name: "Branch", description: "A local church unit connected to its parent" },
+];
 
 export interface WorkspaceIdentity {
   name: string;
@@ -26,6 +37,14 @@ export interface WorkspaceIdentity {
   role: string;
   administrator: string;
   email: string;
+  authorizationCode?: string;
+  parentCode?: string | null;
+}
+
+export function isRootWorkspace(workspace: WorkspaceIdentity) {
+  return workspace.parentCode !== undefined
+    ? workspace.parentCode === null
+    : ["headquarters", "field"].includes(workspace.level.toLowerCase());
 }
 
 export interface NavItem {
@@ -73,42 +92,32 @@ export const navigation: NavGroup[] = [
 ];
 
 export const people = [
-  { name: "Michael A. Osei", initials: "MO", id: "SL-00412", role: "Area Pastor", unit: "Akure Area", status: "Active", tone: "amber" },
-  { name: "Grace Oluwaseun", initials: "GO", id: "SL-00684", role: "Administrator", unit: "Field HQ", status: "Active", tone: "teal" },
-  { name: "Daniel Chukwu", initials: "DC", id: "SL-00891", role: "District Pastor", unit: "Owo District", status: "On leave", tone: "blue" },
-  { name: "Esther Bamidele", initials: "EB", id: "SL-01024", role: "Treasurer", unit: "Ilesha Area", status: "Active", tone: "rose" },
+  { name: "Michael A. Osei", initials: "MO", id: "SL-00412", role: "Lead Pastor", unit: "Grace Community Branch", status: "Active", tone: "amber" },
+  { name: "Grace Oluwaseun", initials: "GO", id: "SL-00684", role: "Administrator", unit: "Central Headquarters", status: "Active", tone: "teal" },
+  { name: "Daniel Chukwu", initials: "DC", id: "SL-00891", role: "Associate Pastor", unit: "Grace Community Branch", status: "On leave", tone: "blue" },
+  { name: "Esther Bamidele", initials: "EB", id: "SL-01024", role: "Treasurer", unit: "Grace Community Branch", status: "Active", tone: "rose" },
 ];
 
 export const activities = [
   { title: "New member registered", detail: "Grace Oluwaseun added Esther Adeyemi", time: "12 minutes ago", type: "person" },
-  { title: "October return submitted", detail: "Akure Area · ₦1,240,000", time: "48 minutes ago", type: "finance" },
-  { title: "Transfer approved", detail: "Pastor Daniel Chukwu to Owo District", time: "2 hours ago", type: "transfer" },
+  { title: "October return submitted", detail: "Grace Community Branch · ₦1,240,000", time: "48 minutes ago", type: "finance" },
+  { title: "Transfer approved", detail: "Pastor Daniel Chukwu to Grace Community Branch", time: "2 hours ago", type: "transfer" },
   { title: "Event scheduled", detail: "Annual Workers' Retreat · 18 Dec", time: "Yesterday", type: "event" },
 ];
 
 export const events = [
-  { day: "12", month: "DEC", name: "Field Council Meeting", meta: "10:00 AM · Main Auditorium", color: "green" },
+  { day: "12", month: "DEC", name: "Council Meeting", meta: "10:00 AM · Main Auditorium", color: "green" },
   { day: "18", month: "DEC", name: "Annual Workers' Retreat", meta: "8:30 AM · Camp Ground", color: "amber" },
-  { day: "22", month: "DEC", name: "End-of-year Thanksgiving", meta: "9:00 AM · All Assemblies", color: "blue" },
+  { day: "22", month: "DEC", name: "End-of-year Thanksgiving", meta: "9:00 AM · All branches", color: "blue" },
 ];
 
 export const workspaces: WorkspaceIdentity[] = [
-  { name: "Ondo Field", level: "Field", code: "FAC-OD-1074", role: "Field administrator", administrator: "Samuel Iju", email: "field@scribelog.demo" },
-  { name: "Akure Area", level: "Area", code: "FAC-AK-2048", role: "Area administrator", administrator: "Grace Oluwaseun", email: "area@scribelog.demo" },
-  { name: "Owo District", level: "District", code: "FAC-OW-3412", role: "District administrator", administrator: "Daniel Chukwu", email: "district@scribelog.demo" },
-  { name: "Victory Assembly", level: "Assembly", code: "FAC-VA-4821", role: "Assembly secretary", administrator: "Esther Bamidele", email: "assembly@scribelog.demo" },
+  { name: "Central Headquarters", level: "Headquarters", code: "SL-HQ-1074", role: "Headquarters administrator", administrator: "Samuel Iju", email: "headquarters@scribelog.demo" },
+  { name: "Grace Community Branch", level: "Branch", code: "SL-BR-2048", role: "Branch administrator", administrator: "Grace Oluwaseun", email: "branch@scribelog.demo" },
 ];
 
-const navigationByLevel: Record<WorkspaceLevel, string[]> = {
-  Field: ["Overview", "Organisation", "People", "Staff & roles", "Ministry plan", "Attendance", "Finance", "Assets", "Meetings", "Events", "Record book", "Documents", "Sanctions", "Reports & returns", "Activity audit"],
-  Area: ["Overview", "Organisation", "People", "Staff & roles", "Ministry plan", "Attendance", "Finance", "Assets", "Meetings", "Events", "Record book", "Documents", "Sanctions", "Reports & returns", "Activity audit"],
-  District: ["Overview", "Organisation", "People", "Staff & roles", "Ministry plan", "Attendance", "Finance", "Assets", "Meetings", "Events", "Record book", "Documents", "Sanctions", "Reports & returns", "Activity audit"],
-  Assembly: ["Overview", "Organisation", "People", "Staff & roles", "Ministry plan", "Attendance", "Finance", "Assets", "Meetings", "Events", "Record book", "Documents", "Sanctions", "Reports & returns", "Activity audit"],
-};
-
-export function navigationFor(level: WorkspaceLevel) {
-  const allowed = new Set(navigationByLevel[level]);
-  return navigation.map((group) => ({ ...group, items: group.items.filter((item) => allowed.has(item.label)) })).filter((group) => group.items.length);
+export function navigationFor(_level: WorkspaceLevel) {
+  return navigation;
 }
 
 export function workspaceForLevel(level: WorkspaceLevel) {
@@ -116,10 +125,12 @@ export function workspaceForLevel(level: WorkspaceLevel) {
 }
 
 export function levelSlug(level: WorkspaceLevel) {
-  return level.toLowerCase();
+  return level.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 }
 
 export function parseWorkspaceLevel(value: string | undefined): WorkspaceLevel | null {
-  const match = workspaces.find((workspace) => workspace.level.toLowerCase() === value?.toLowerCase());
+  const slug = value?.toLowerCase();
+  const alias = slug === "field" ? "headquarters" : slug && ["area", "district", "assembly"].includes(slug) ? "branch" : slug;
+  const match = workspaces.find((workspace) => levelSlug(workspace.level) === alias);
   return match?.level ?? null;
 }

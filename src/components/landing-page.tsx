@@ -9,7 +9,7 @@ const modules = [
   { number: "04", icon: Boxes, title: "Assets", note: "Land, buildings, equipment and inventory" },
 ];
 
-const hierarchy = ["FIELD", "AREA", "DISTRICT", "ASSEMBLY"];
+const hierarchy = ["Headquarters", "Optional custom levels", "Branches"];
 
 export function LandingPage() {
   return (
@@ -36,7 +36,7 @@ export function LandingPage() {
           <div className="relative mx-auto flex min-h-[calc(100svh-110px)] max-w-[1460px] flex-col px-5 pb-6 pt-10 sm:px-9 lg:px-12 lg:pt-6">
             <div className="flex items-center justify-between text-[9px] font-bold uppercase tracking-[0.2em] text-white/35">
               <span>Church administration / reimagined</span>
-              <span className="hidden sm:block">Field · Area · District · Assembly</span>
+              <span className="hidden sm:block">Headquarters · Branches · Your levels</span>
             </div>
 
             <div className="grid flex-1 items-center gap-10 py-12 lg:grid-cols-[1.08fr_.92fr] lg:gap-6 lg:py-10">
@@ -84,7 +84,20 @@ export function LandingPage() {
 
         <section id="records" className="relative overflow-hidden bg-[#d6ad58] text-[#10251c]"><div className="absolute inset-0 opacity-[0.1] [background-image:radial-gradient(#10251c_1px,transparent_1px)] [background-size:18px_18px]" /><div className="relative mx-auto max-w-[1460px] px-5 py-16 sm:px-9 lg:px-12 lg:py-24"><div className="mb-12 flex flex-col justify-between gap-6 sm:flex-row sm:items-end"><div><div className="text-[10px] font-black uppercase tracking-[0.2em]">The command view</div><h2 className="mt-4 max-w-4xl text-5xl font-black uppercase leading-[0.86] tracking-[-0.07em] sm:text-7xl lg:text-[104px]">Know what is<br />happening now.</h2></div><p className="max-w-xs text-sm leading-6 text-[#263e32]/70">The real Scribe Log dashboard—people, church units, attendance, finance, quick logs and reporting in one operational view.</p></div><ProductStage /></div></section>
 
-        <section id="structure" className="bg-[#081510] text-white"><div className="mx-auto max-w-[1460px] px-5 py-20 sm:px-9 lg:px-12 lg:py-28"><div className="flex flex-col justify-between gap-8 border-b border-white/12 pb-12 lg:flex-row lg:items-end"><div><div className="flex items-center gap-3 text-[10px] font-black uppercase tracking-[0.2em] text-[#d6ad58]"><Network className="size-4" />Your structure, respected</div><h2 className="mt-5 text-5xl font-black uppercase leading-[0.88] tracking-[-0.065em] sm:text-7xl lg:text-[96px]">Four levels.<br /><span className="text-white/30">One truth.</span></h2></div><p className="max-w-md text-[15px] leading-7 text-white/48">Every leader sees what belongs to their role. Every unit keeps its identity. Every report rolls upward without losing the local story.</p></div><div className="grid divide-y divide-white/12 border-b border-white/12 sm:grid-cols-4 sm:divide-x sm:divide-y-0">{hierarchy.map((item, index) => <div key={item} className="group relative min-h-[260px] p-6 transition hover:bg-white/[0.04] sm:min-h-[360px] sm:p-7"><div className="flex items-center justify-between"><span className="text-[10px] font-black tracking-[0.18em] text-white/28">0{index + 1}</span>{index < 3 && <ChevronRight className="size-4 text-[#d6ad58] sm:hidden" />}</div><div className="absolute bottom-7 left-6 right-6 sm:left-7"><Landmark className="mb-5 size-6 text-[#d6ad58] opacity-60 transition group-hover:opacity-100" /><div className="text-3xl font-black tracking-[-0.05em] sm:text-[42px]">{item}</div><div className="mt-3 h-px w-0 bg-[#d6ad58] transition-all duration-500 group-hover:w-full" /></div></div>)}</div></div></section>
+        <section id="structure" className="bg-[#081510] text-white">
+          <div className="mx-auto max-w-[1460px] px-5 py-20 sm:px-9 lg:px-12 lg:py-28">
+            <h2 className="flex items-start gap-4 text-5xl font-black uppercase leading-[0.95] tracking-[-0.06em] sm:text-7xl"><Network className="mt-2 hidden shrink-0 text-[#d6ad58] sm:block" />Your church sets the structure.</h2>
+            <p className="mt-5 max-w-xl text-base leading-7 text-white/70">Start with headquarters and branches. Rename them and add levels to match how your church is organised.</p>
+            <div className="mt-12 grid gap-px overflow-hidden rounded-2xl bg-white/15 md:grid-cols-3">
+              {hierarchy.map((title) => (
+                <article key={title} className="bg-[#0d2018] p-6 sm:p-8">
+                  <Landmark className="mb-6 size-6 text-[#d6ad58]" />
+                  <h3 className="text-2xl font-bold sm:text-3xl">{title}</h3>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
 
         <section className="overflow-hidden bg-[#eef2ea]"><div className="mx-auto grid max-w-[1460px] lg:grid-cols-2"><div className="relative min-h-[520px] overflow-hidden bg-[#1d604b] p-7 text-white sm:p-12 lg:min-h-[680px] lg:p-16"><div className="absolute -right-40 -top-40 size-[520px] rounded-full border-[72px] border-white/[0.05]" /><div className="absolute -bottom-32 -left-24 size-[400px] rounded-full bg-[#0f3d2f] blur-3xl" /><div className="relative"><ShieldCheck className="size-10 text-[#d6ad58]" /><h2 className="mt-8 text-5xl font-black uppercase leading-[0.9] tracking-[-0.06em] sm:text-7xl">Private by role.<br /><span className="text-white/35">Clear by design.</span></h2><p className="mt-6 max-w-md text-[15px] leading-7 text-white/56">Secure sign-in, FAC-linked workspaces, role permissions and visible activity history.</p></div><div className="absolute bottom-8 left-7 right-7 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-white/10 sm:bottom-12 sm:left-12 sm:right-12">{['Secure sign-in','Role permissions','Activity history','Workspace separation'].map(item=><div key={item} className="flex items-center gap-2 bg-[#194f3e] p-4 text-[10px] font-bold uppercase tracking-[0.1em] text-white/70"><Check className="size-3.5 text-[#d6ad58]" />{item}</div>)}</div></div><div className="flex flex-col justify-between p-7 sm:p-12 lg:p-16"><div><div className="text-[10px] font-black uppercase tracking-[0.2em] text-[#26705a]">Ready when ministry moves</div><h2 className="mt-7 text-5xl font-black uppercase leading-[0.88] tracking-[-0.065em] sm:text-7xl">The record goes<br />where you go.</h2><p className="mt-6 max-w-lg text-[15px] leading-7 text-[#65756c]">Install Scribe Log on mobile, tablet or desktop. Continue the work from the office, the field, or the assembly.</p></div><div className="mt-14"><div className="mb-8 flex items-center gap-3 text-xs font-bold text-[#687970]"><CalendarDays className="size-5 text-[#26705a]" />A progressive web app built for everyday use</div><Link to="/login" className="group flex h-15 w-full items-center justify-between rounded-full bg-[#10251c] px-6 text-[11px] font-black uppercase tracking-[0.14em] text-white transition hover:bg-[#26705a] sm:w-[330px]"><span>Open your workspace</span><span className="grid size-9 place-items-center rounded-full bg-[#d6ad58] text-[#10251c]"><ArrowRight className="size-4 transition group-hover:translate-x-1" /></span></Link></div></div></div></section>
       </main>
@@ -96,10 +109,9 @@ export function LandingPage() {
 
 function HeroOrbit() {
   const levels = [
-    { label: "Field", position: "left-[3%] top-[20%]" },
-    { label: "Area", position: "right-[2%] top-[28%]" },
-    { label: "District", position: "bottom-[18%] left-[2%]" },
-    { label: "Assembly", position: "bottom-[8%] right-[8%]" },
+    { label: "Headquarters", position: "left-[0%] top-[20%]" },
+    { label: "Optional levels", position: "right-[-2%] top-[28%]" },
+    { label: "Branch", position: "bottom-[8%] right-[8%]" },
   ];
 
   return (

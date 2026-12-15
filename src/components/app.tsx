@@ -26,7 +26,7 @@ import { ModulePage } from "./module-page";
 import { StaffForm } from "./staff-form";
 import { Button } from "./ui/button";
 import { Dialog, DialogContent, DialogHeader } from "./ui/dialog";
-import { navigationFor, type WorkspaceLevel } from "@/lib/data";
+import { navigationFor, parseWorkspaceLevel, type WorkspaceLevel } from "@/lib/data";
 import { cn } from "@/lib/utils";
 import { type Accent, useAppStore } from "@/store/app-store";
 
@@ -45,6 +45,7 @@ export function App({ requiredLevel }: { requiredLevel?: WorkspaceLevel }) {
   const [dark, setDark] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const workspaceNavigation = useMemo(() => navigationFor(workspace.level), [workspace.level]);
+  const matchesRoute = !requiredLevel || parseWorkspaceLevel(workspace.level) === requiredLevel;
   const hydrated = useSyncExternalStore(
     (onStoreChange) => useAppStore.persist.onFinishHydration(onStoreChange),
     () => useAppStore.persist.hasHydrated(),
@@ -57,11 +58,11 @@ export function App({ requiredLevel }: { requiredLevel?: WorkspaceLevel }) {
       window.location.replace(`/login${requiredLevel ? `?level=${requiredLevel.toLowerCase()}` : ""}`);
       return;
     }
-    if (requiredLevel && workspace.level !== requiredLevel) {
+    if (requiredLevel && !matchesRoute) {
       window.location.replace(`/login?level=${requiredLevel.toLowerCase()}`);
       return;
     }
-  }, [authSession, hydrated, requiredLevel, workspace.level]);
+  }, [authSession, hydrated, requiredLevel, matchesRoute]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -85,7 +86,7 @@ export function App({ requiredLevel }: { requiredLevel?: WorkspaceLevel }) {
     document.documentElement.dataset.accent = accent;
   }, [accent]);
 
-  const accessReady = hydrated && authSession && (!requiredLevel || workspace.level === requiredLevel);
+  const accessReady = hydrated && authSession && matchesRoute;
   if (!accessReady) return <div className="grid min-h-[100dvh] place-items-center bg-[#f4f6f3] text-sm font-semibold text-[#607068]">Verifying workspace access…</div>;
 
   return (
@@ -110,7 +111,7 @@ export function App({ requiredLevel }: { requiredLevel?: WorkspaceLevel }) {
             <DropdownMenu.Portal><DropdownMenu.Content align="end" sideOffset={8} className="z-50 w-[340px] rounded-2xl border border-[#e2e7e3] bg-white p-2 shadow-xl outline-none">
               <div className="flex items-center justify-between px-3 py-2"><span className="font-display font-semibold">Notifications</span><button className="text-xs font-semibold text-[var(--brand)]">Mark all read</button></div>
               {[
-                ["Return needs review", "Owo District submitted their October return", "10m"],
+                ["Return needs review", "Grace Community Branch submitted their October return", "10m"],
                 ["Transfer awaiting approval", "One minister transfer requires your attention", "2h"],
                 ["Upcoming council meeting", "Tomorrow at 10:00 AM", "1d"],
               ].map(([title, detail, time], i) => <DropdownMenu.Item key={title} className="flex cursor-pointer gap-3 rounded-xl p-3 outline-none hover:bg-[#f5f7f5]"><span className={cn("mt-1.5 size-2 shrink-0 rounded-full", i < 2 ? "bg-[var(--brand)]" : "bg-[#ced5d0]")} /><span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-[#25332c]">{title}</span><span className="mt-0.5 block text-xs leading-5 text-[#748078]">{detail}</span></span><span className="text-[10px] text-[#9ca59f]">{time}</span></DropdownMenu.Item>)}
@@ -131,14 +132,14 @@ export function App({ requiredLevel }: { requiredLevel?: WorkspaceLevel }) {
         </header>
 
         <main className="mx-auto max-w-[1520px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-          {activePage === "Overview" ? <Overview onCreate={() => setCreateOpen(true)} /> : <ModulePage key={`${activePage}-${workspace.code}`} page={activePage} onCreate={() => setCreateOpen(true)} />}
+          {activePage === "Overview" ? <Overview onCreate={() => setCreateOpen(true)} /> : <ModulePage key={`${activePage}-${workspace.code}`} page={activePage} />}
         </main>
       </div>
 
       <button onClick={() => setCreateOpen(true)} className="fixed bottom-5 right-5 z-30 flex size-14 items-center justify-center rounded-2xl bg-[var(--brand)] text-white shadow-xl sm:hidden" aria-label="Create new"><Plus className="size-6" /></button>
 
       <SearchDialog navigation={workspaceNavigation} open={searchOpen} onOpenChange={setSearchOpen} inputRef={searchRef} onSelect={(page) => { setActivePage(page); setSearchOpen(false); }} />
-      <CreateDialog key={activePage} open={createOpen} onOpenChange={setCreateOpen} activePage={activePage} />
+      <CreateDialog key={activePage} open={createOpen} onOpenChange={setCreateOpen} activePage={activePage} onOrganisation={() => { setCreateOpen(false); setActivePage("Organisation"); }} />
     </div>
   );
 }
@@ -154,7 +155,7 @@ function SearchDialog({ navigation, open, onOpenChange, inputRef, onSelect }: { 
   </DialogContent></Dialog>;
 }
 
-function CreateDialog({ open, onOpenChange, activePage }: { open: boolean; onOpenChange: (open: boolean) => void; activePage: string }) {
+function CreateDialog({ open, onOpenChange, activePage, onOrganisation }: { open: boolean; onOpenChange: (open: boolean) => void; activePage: string; onOrganisation: () => void }) {
   const [step, setStep] = useState<"choose" | "form" | "done">(activePage === "People" ? "form" : "choose");
   const [kind, setKind] = useState(activePage === "People" ? "member" : "record");
   const close = (next: boolean) => {
@@ -163,16 +164,16 @@ function CreateDialog({ open, onOpenChange, activePage }: { open: boolean; onOpe
   };
   const options = [
     { id: "member", title: "Member", text: "Register a new member profile", icon: UserPlus },
-    { id: "unit", title: "Church unit", text: "Add an area, district or assembly", icon: Building2 },
+    { id: "unit", title: "Church unit", text: "Manage units in your church structure", icon: Building2 },
     { id: "record", title: "Record", text: "Create a prophecy or teaching", icon: FilePlus2 },
     { id: "fac", title: "Join with FAC", text: "Connect an existing church unit", icon: Sparkles },
   ];
   const staffMode = step === "form" && kind === "member";
   return <Dialog open={open} onOpenChange={close}><DialogContent className={staffMode ? "h-[100dvh] w-full max-w-5xl rounded-none border-0 p-0 sm:h-auto sm:w-[calc(100%-2rem)] sm:rounded-2xl sm:border" : undefined}>
-    {step === "choose" && <><DialogHeader title="Create something new" description={`Add to ${activePage.toLowerCase()} or choose another record type.`} /><div className="grid gap-2 sm:grid-cols-2">{options.map((option) => <button key={option.id} onClick={() => { setKind(option.id); setStep("form"); }} className="group rounded-2xl border border-[#e2e7e3] p-4 text-left transition hover:-translate-y-0.5 hover:border-[var(--brand)]/35 hover:bg-[var(--brand-soft)] hover:shadow-sm"><span className="mb-4 grid size-10 place-items-center rounded-xl bg-[#edf2ee] text-[#52635a] group-hover:bg-white group-hover:text-[var(--brand)]"><option.icon className="size-[19px]" /></span><span className="block text-sm font-bold text-[#23332b]">{option.title}</span><span className="mt-1 block text-xs leading-5 text-[#78847d]">{option.text}</span></button>)}</div></>}
+    {step === "choose" && <><DialogHeader title="Create something new" description={`Add to ${activePage.toLowerCase()} or choose another record type.`} /><div className="grid gap-2 sm:grid-cols-2">{options.map((option) => <button key={option.id} onClick={() => { if (option.id === "unit") { onOrganisation(); return; } setKind(option.id); setStep("form"); }} className="group rounded-2xl border border-[#e2e7e3] p-4 text-left transition hover:-translate-y-0.5 hover:border-[var(--brand)]/35 hover:bg-[var(--brand-soft)] hover:shadow-sm"><span className="mb-4 grid size-10 place-items-center rounded-xl bg-[#edf2ee] text-[#52635a] group-hover:bg-white group-hover:text-[var(--brand)]"><option.icon className="size-[19px]" /></span><span className="block text-sm font-bold text-[#23332b]">{option.title}</span><span className="mt-1 block text-xs leading-5 text-[#78847d]">{option.text}</span></button>)}</div></>}
     {step === "form" && kind === "member" && <StaffForm onCancel={() => activePage === "People" ? close(false) : setStep("choose")} onSave={() => setStep("done")} />}
     {step === "form" && kind !== "member" && <><DialogHeader title={options.find((o) => o.id === kind)?.title ?? "New record"} description={kind === "fac" ? "Enter the authorisation code shared by the parent church unit." : "Complete the essential details. You can add more information later."} /><form onSubmit={(e) => { e.preventDefault(); setStep("done"); }} className="space-y-4">
-      {kind === "fac" ? <Field label="Field authorisation code" placeholder="FAC-XX-0000" autoFocus /> : <><Field label="Name or title" placeholder={kind === "member" ? "Full legal name" : kind === "unit" ? "Church unit name" : "Record title"} autoFocus /><div className="grid gap-4 sm:grid-cols-2"><Field label={kind === "member" ? "Email address" : "Category"} placeholder={kind === "member" ? "name@example.com" : "Select category"} /><Field label={kind === "member" ? "Phone number" : "Date"} placeholder={kind === "member" ? "+234" : "08 Dec 2026"} /></div></>}
+      {kind === "fac" ? <Field label="Workspace authorisation code" placeholder="SL-XX-0000" autoFocus /> : <><Field label="Name or title" placeholder={kind === "member" ? "Full legal name" : kind === "unit" ? "Church unit name" : "Record title"} autoFocus /><div className="grid gap-4 sm:grid-cols-2"><Field label={kind === "member" ? "Email address" : "Category"} placeholder={kind === "member" ? "name@example.com" : "Select category"} /><Field label={kind === "member" ? "Phone number" : "Date"} placeholder={kind === "member" ? "+234" : "08 Dec 2026"} /></div></>}
       <div className="flex justify-end gap-2 pt-2"><Button type="button" variant="ghost" onClick={() => setStep("choose")}>Back</Button><Button type="submit">{kind === "fac" ? "Connect workspace" : "Create record"}<ArrowRight className="size-4" /></Button></div>
     </form></>}
     {step === "done" && <div className="py-4 text-center"><span className="mx-auto grid size-14 place-items-center rounded-full bg-[var(--brand-soft)] text-[var(--brand)]"><Check className="size-7" /></span><h2 className="mt-5 font-display text-xl font-semibold text-[#1a2b22]">Successfully created</h2><p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-[#728078]">The new {kind === "fac" ? "workspace connection" : kind} is ready. It will sync to the database once a provider is connected.</p><Button className="mt-6" onClick={() => close(false)}>Done</Button></div>}
