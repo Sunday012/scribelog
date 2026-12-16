@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useNavigate } from "@tanstack/react-router";
+import { WorkspaceProfileProvider } from "./workspace-church-profile";
 import { clearWorkspaceWelcome, hasWorkspaceWelcome, WorkspaceWelcome } from "./workspace-welcome";
 import { AppSidebar } from "./app-sidebar";
 import { Overview } from "./overview";
@@ -109,6 +110,7 @@ export function App({ requiredLevel, staffRoute = false, staffWorkflow }: {
   if (!accessReady) return <div className="grid min-h-[100dvh] place-items-center bg-[#f4f6f3] text-sm font-semibold text-[#607068]">Verifying workspace access…</div>;
 
   return (
+    <WorkspaceProfileProvider key={workspace.code} workspace={workspace}>
     <div className={cn("app-root min-h-screen bg-[#f4f6f3] text-[#1c2923]", `theme-${accent}`, dark && "dark-mode")}>
       <AppSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} activePage={activePage} onSelect={selectPage} />
       <div className="min-h-screen lg:pl-[264px]">
@@ -164,6 +166,7 @@ export function App({ requiredLevel, staffRoute = false, staffWorkflow }: {
       <SearchDialog navigation={workspaceNavigation} open={searchOpen} onOpenChange={setSearchOpen} inputRef={searchRef} onSelect={(page) => { selectPage(page); setSearchOpen(false); }} />
       <CreateDialog key={activePage} open={createOpen} onOpenChange={setCreateOpen} activePage={activePage} onOrganisation={() => { setCreateOpen(false); selectPage("Organisation"); }} />
     </div>
+    </WorkspaceProfileProvider>
   );
 }
 
