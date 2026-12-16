@@ -6,6 +6,9 @@ import { activateChurch, registerWorkspaceOwner, verifyPaidCode } from "@/lib/on
 import { isSupabaseConfigured, signInWithSupabase, supabase } from "@/lib/supabase";
 import { useAppStore } from "@/store/app-store";
 import { ChurchProfileStep } from "./church-profile-step";
+import { markWorkspaceWelcome } from "./workspace-welcome";
+import { InviteMembersStep } from "./invite-members-step";
+import { AccessTransition, enterDashboard, workspaceFirstName } from "./access-transition";
 
 const steps = [
   { title: "Enter your activation code", short: "Activation", description: "Use the code issued after payment and the email it was issued to." },
@@ -31,6 +34,7 @@ export function OnboardingPage() {
   const [notice, setNotice] = useState("");
   const [preview, setPreview] = useState(false);
   const [confirmedAccount, setConfirmedAccount] = useState(false);
+  const [finishStep, setFinishStep] = useState<"profile" | "invite" | "welcome">("profile");
   const [createdChurch, setCreatedChurch] = useState<WorkspaceIdentity | null>(null);
 
   const go = (next: number) => {
@@ -122,7 +126,16 @@ export function OnboardingPage() {
   const current = steps[step];
   const action = ["Verify code", "Continue", "Continue", "Create church", "I’ve confirmed my email"][step];
 
-  if (createdChurch) return <ChurchProfileStep workspace={createdChurch} preview={preview} />;
+  if (createdChurch) {
+    if (finishStep === "welcome") return <AccessTransition firstName={workspaceFirstName(createdChurch.administrator)} />;
+    if (finishStep === "invite") return <InviteMembersStep workspace={createdChurch} preview={preview} onDone={() => {
+      markWorkspaceWelcome(createdChurch.code);
+      setFinishStep("welcome");
+      enterDashboard();
+    }} />;
+    return <ChurchProfileStep workspace={createdChurch} preview={preview} onContinue={() => setFinishStep("invite")} />;
+  }
+  if (busy && step >= 3) return <AccessTransition message="Setting up your account, please wait…" />;
 
   return (
     <AccessLayout>

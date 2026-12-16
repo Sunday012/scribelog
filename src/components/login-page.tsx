@@ -3,10 +3,12 @@ import { ArrowRight, LockKeyhole } from "lucide-react";
 import { AccessField, AccessLayout, accessActionClass, accessPanelClass } from "./access-layout";
 import { getAuthenticatedWorkspaces, isSupabaseConfigured, sendPasswordRecovery, signInWithSupabase } from "@/lib/supabase";
 import { parseWorkspaceLevel, workspaces } from "@/lib/data";
+import { AccessTransition, enterDashboard, workspaceFirstName } from "./access-transition";
 import { useAppStore } from "@/store/app-store";
 
 export function LoginPage() {
   const signInToStore = useAppStore((state) => state.signIn);
+  const [welcomeName, setWelcomeName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -40,7 +42,8 @@ export function LoginPage() {
         userId: result.data.user.id, email: result.data.user.email ?? email,
         administrator: workspace.administrator, role: workspace.role, workspaces: memberships.workspaces,
       }, workspace);
-      window.location.assign("/dashboard");
+      setWelcomeName(workspaceFirstName(workspace.administrator));
+      enterDashboard();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Could not sign you in. Please try again.");
     } finally {
@@ -63,6 +66,9 @@ export function LoginPage() {
       setError(failure instanceof Error ? failure.message : "Could not send recovery instructions.");
     }
   };
+
+  if (welcomeName) return <AccessTransition firstName={welcomeName} />;
+  if (submitting) return <AccessTransition message="Logging in…" />;
 
   return (
     <AccessLayout returning>
