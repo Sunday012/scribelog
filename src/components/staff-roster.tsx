@@ -1,9 +1,8 @@
 import { useState, type FormEvent } from "react";
-import { ChevronRight, Pencil, Plus, UsersRound } from "lucide-react";
-import { appointmentPersonId } from "@/lib/staff-roster";
+import { Pencil, Plus } from "lucide-react";
 import type { ModuleRecord } from "@/lib/workflows";
 import { Button } from "./ui/button";
-import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTrigger } from "./ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogHeader } from "./ui/dialog";
 
 export type SaveStaffAppointment = (
   person: ModuleRecord,
@@ -12,83 +11,21 @@ export type SaveStaffAppointment = (
   draftId?: string,
 ) => Promise<void>;
 
-export function StaffRoster({ people, appointments, showAppointments, canEdit, busy, query, onSave }: {
-  people: ModuleRecord[];
-  appointments: ModuleRecord[];
-  showAppointments: boolean;
-  canEdit: boolean;
-  busy: boolean;
-  query: string;
-  onSave: SaveStaffAppointment;
-}) {
-  if (!people.length) return (
-    <div className="px-5 py-12 text-center">
-      <span className="mx-auto grid size-11 place-items-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]"><UsersRound aria-hidden className="size-5" /></span>
-      <p className="mt-3 text-sm font-semibold text-[#2d3a34]">{query.trim() ? "No matching people" : busy ? "Loading people…" : "No people in the roster yet"}</p>
-      {!query.trim() && !busy && <p className="mt-1 text-xs text-[#65736b]">Add someone in Staff registry or Ordination.</p>}
-    </div>
-  );
-
-  const byPerson = new Map<string, ModuleRecord[]>();
-  if (showAppointments) for (const record of appointments) {
-    const key = appointmentPersonId(record);
-    if (key) {
-      const linked = byPerson.get(key) ?? [];
-      linked.push(record);
-      byPerson.set(key, linked);
-    }
-  }
-
-  return (
-    <ul aria-label="Staff roster" className="divide-y divide-[#eef1ee]">
-      {people.map((person) => {
-        const linked = byPerson.get(person.id) ?? [];
-        return (
-          <li key={person.id}>
-            {showAppointments
-              ? <AppointmentRow person={person} appointments={linked} canEdit={canEdit} busy={busy} onSave={onSave} />
-              : <div className="flex items-center gap-3 px-4 py-3 sm:px-5"><PersonSummary person={person} /></div>}
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-function PersonSummary({ person }: { person: ModuleRecord }) {
-  return <>
-    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--brand-soft)] text-[var(--brand)]"><UsersRound aria-hidden className="size-[17px]" /></span>
-    <span className="min-w-0 flex-1">
-      <span className="block break-words text-sm font-semibold text-[#24352c]">{person.title}</span>
-      {person.detail && <span className="mt-0.5 block break-words text-xs text-[#65736b]">{person.detail}</span>}
-      <span className="mt-0.5 block text-xs text-[#65736b] sm:hidden">{person.reference} · {person.workflow === "ordination" ? "Ordination" : "Staff registry"}</span>
-    </span>
-    <span className="hidden shrink-0 text-xs text-[#65736b] sm:block">{person.reference} · {person.workflow === "ordination" ? "Ordination" : "Staff registry"}</span>
-  </>;
-}
-
-function AppointmentRow({ person, appointments, canEdit, busy, onSave }: {
+export function StaffAppointmentDialog({ person, appointments, canEdit, busy, onSave, onClose }: {
   person: ModuleRecord;
   appointments: ModuleRecord[];
   canEdit: boolean;
   busy: boolean;
   onSave: SaveStaffAppointment;
+  onClose: () => void;
 }) {
-  const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   return (
-    <Dialog open={open} onOpenChange={(next) => { if (!saving) setOpen(next); }}>
-      <DialogTrigger asChild>
-        <button type="button" aria-label={`Appointments for ${person.title}, ${person.reference}`}
-          className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-[#f6f9f6] focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[var(--brand)] sm:px-5">
-          <PersonSummary person={person} />
-          <ChevronRight aria-hidden className="size-4 shrink-0 text-[var(--brand)]" />
-        </button>
-      </DialogTrigger>
+    <Dialog open onOpenChange={(next) => { if (!next && !saving) onClose(); }}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
         <DialogHeader title={`Appointments for ${person.title}`} description={person.reference} />
-        {open && <AppointmentEditor person={person} appointments={appointments} canEdit={canEdit} busy={busy}
-          saving={saving} setSaving={setSaving} onSave={onSave} />}
+        <AppointmentEditor person={person} appointments={appointments} canEdit={canEdit} busy={busy}
+          saving={saving} setSaving={setSaving} onSave={onSave} />
       </DialogContent>
     </Dialog>
   );
