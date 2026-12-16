@@ -1,3 +1,4 @@
+import { staffPersonKey } from "./staff-roster";
 import { jsPDF } from "jspdf";
 import { autoTable } from "jspdf-autotable";
 import { isAssetPhoto } from "./asset-photos";
@@ -222,7 +223,7 @@ export function buildSingleRecordPdf({ record, workspace, generatedBy }: SingleR
   doc.setTextColor(forest); doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.text("RECORD DETAILS", 14, 113);
   doc.setDrawColor(gold); doc.setLineWidth(0.6); doc.line(14, 117, 48, 117);
   let attachmentY = 132;
-  const structuredFields = Object.entries(record.fields ?? {});
+  const structuredFields = Object.entries(record.fields ?? {}).filter(([label]) => label !== staffPersonKey);
   if (structuredFields.length) {
     autoTable(doc, {
       startY: 121,

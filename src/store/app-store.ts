@@ -1,3 +1,4 @@
+import { appointmentPersonId } from "@/lib/staff-roster";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { defaultHierarchyLevels, workspaces, type HierarchyLevel, type WorkspaceIdentity } from "@/lib/data";
@@ -30,7 +31,8 @@ interface AppState {
   signIn: (session: NonNullable<AppState["authSession"]>, workspace: WorkspaceIdentity) => void;
   signOut: () => void;
   setSidebarOpen: (open: boolean) => void;
-  addModuleRecord: (record: Omit<ModuleRecord, "id" | "reference" | "createdAt">, assetDraft?: { id: string; workspaceCode: string }) => Promise<ModuleRecord>;
+  addModuleRecord: (record: Omit<ModuleRecord, "id" | "reference" | "createdAt">, recordDraft?: { id: string; workspaceCode: string }) => Promise<ModuleRecord>;
+  updateStaffAppointment: (record: ModuleRecord, values: { title: string; detail: string }) => Promise<void>;
   updateRecordStatus: (id: string, status: ModuleRecord["status"]) => void;
   setHierarchy: (workspaceCode: string, levels: HierarchyLevel[]) => void;
   setPreviewChurchProfile: (workspaceCode: string, profile: ChurchProfile) => void;
@@ -58,16 +60,16 @@ export const useAppStore = create<AppState>()(
       signIn: (authSession, workspace) => set((state) => ({ authSession, workspace, activePage: "Overview", hierarchyLevels: state.workspaceHierarchies[workspace.code] ?? defaultHierarchyLevels })),
       signOut: () => set({ authSession: null, workspace: workspaces[0], activePage: "Overview", hierarchyLevels: defaultHierarchyLevels }),
       setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
-      addModuleRecord: async (record, assetDraft) => {
+      addModuleRecord: async (record, recordDraft) => {
         const sequence = Date.now().toString().slice(-6);
         const { workspace, authSession } = get();
-        if (assetDraft && assetDraft.workspaceCode !== workspace.code) {
+        if (recordDraft && recordDraft.workspaceCode !== workspace.code) {
           throw new Error("The workspace changed. Reopen the asset form.");
         }
         const created: ModuleRecord = {
           ...record,
           workspaceCode: workspace.code,
-          id: assetDraft?.id ?? crypto.randomUUID(),
+          id: recordDraft?.id ?? crypto.randomUUID(),
           reference: `${record.page.slice(0, 3).toUpperCase()}-${sequence}`,
           createdAt: new Date().toISOString(),
         };
@@ -88,6 +90,17 @@ export const useAppStore = create<AppState>()(
         }));
         if (record.page !== "Organisation" && !needsConfirmedSave) void syncModuleRecord(created, workspace.code);
         return created;
+      },
+      updateStaffAppointment: async (record, values) => {
+        const { workspace } = get();
+        const local = workspace.code.startsWith("preview-");
+        if (record.workspaceCode !== workspace.code || record.page !== "Staff & roles" || !appointmentPersonId(record)
+          || (!local && !["owner", "admin", "editor"].includes(workspace.role))) {
+          throw new Error("This appointment cannot be changed in this workspace.");
+        }
+        const updated = { ...record, ...values };
+        if (!local) await syncModuleRecord(updated, workspace.code, true);
+        set((state) => ({ moduleRecords: [updated, ...state.moduleRecords.filter((item) => item.id !== updated.id)] }));
       },
       updateRecordStatus: (id, status) => {
         set((state) => {
