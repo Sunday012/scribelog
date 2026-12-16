@@ -55,6 +55,7 @@ export const moduleWorkflows: Record<string, WorkflowDefinition[]> = {
   "Staff & roles": [
     { id: "staff", label: "Staff registry", description: "Ministers, officers and staff", levels: allLevels },
     { id: "appointments", label: "Appointments", description: "Apostles, pastors and officers", levels: allLevels },
+    { id: "ordination", label: "Ordination", description: "Ordination records for ministers", levels: allLevels },
     { id: "roles", label: "Roles", description: "Council, supervisor and admin roles", levels: allLevels },
     { id: "leave", label: "Leave", description: "Sick and sabbatical leave", levels: allLevels },
     { id: "discipline", label: "Employment actions", description: "Suspension and termination", levels: allLevels },

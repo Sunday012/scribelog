@@ -17,6 +17,7 @@ const icons: Record<string, LucideIcon> = {
 export const staffActions: Record<string, string> = {
   staff: "Register staff member",
   appointments: "Add appointment",
+  ordination: "Add ordination",
   roles: "Add role",
   leave: "Add leave record",
   discipline: "Add employment action",
@@ -44,7 +45,7 @@ export function StaffCategories({ level, workflows, records, loading, unavailabl
       <p className="mt-1.5 text-sm text-[#65736b]">Appointments, leave, shifts, payroll, retirement and employment actions.</p>
     </section>
     <nav aria-label="Staff categories" className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-      {workflows.map(({ id, label, description }) => {
+      {workflows.filter(({ id }) => id !== "ordination").map(({ id, label, description }) => {
         const Icon = icons[id] ?? FileText;
         const count = counts.get(id) ?? 0;
         return <Link key={id} to="/staff/$workflow" params={{ workflow: id }}

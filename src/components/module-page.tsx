@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowLeft, ArrowUp, Boxes, Check, ChevronDown, ChevronRight, Download, FileAudio, FileDown, FileText, Filter, History, Network, Paperclip, Plus, Search, ShieldCheck, Trash2, UsersRound, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, BookOpenCheck, Boxes, Check, ChevronDown, ChevronRight, Download, FileAudio, FileDown, FileText, Filter, History, Network, Paperclip, Plus, Search, ShieldCheck, Trash2, UsersRound, X } from "lucide-react";
 import { defaultHierarchyLevels, isRootWorkspace, type HierarchyLevel, type WorkspaceIdentity } from "@/lib/data";
 import { workflowsFor, type AuditEntry, type ModuleRecord, type RecordStatus, type WorkflowDefinition } from "@/lib/workflows";
 import { cn } from "@/lib/utils";
@@ -188,9 +188,16 @@ export function ModulePage({ page, staffWorkflow }: { page: string; staffWorkflo
       loading={cloudRecords && !savedRecords} unavailable={Boolean(savedRecords?.error)} />;
   }
 
-  const backToStaff = <Link to="/staff" className="inline-flex items-center gap-1.5 rounded-sm text-sm font-semibold text-[var(--brand)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--brand)]">
-    <ArrowLeft aria-hidden className="size-4" />Back to Staff &amp; roles
-  </Link>;
+  const staffBackClass = "inline-flex items-center gap-1.5 rounded-sm text-sm font-semibold text-[var(--brand)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--brand)]";
+  const backToStaff = staffCategory?.id === "ordination" ? (
+    <Link to="/staff/$workflow" params={{ workflow: "staff" }} className={staffBackClass}>
+      <ArrowLeft aria-hidden className="size-4" />Back to Staff registry
+    </Link>
+  ) : (
+    <Link to="/staff" className={staffBackClass}>
+      <ArrowLeft aria-hidden className="size-4" />Back to Staff &amp; roles
+    </Link>
+  );
 
   if (staff && !staffCategory) {
     return <div className="space-y-4">
@@ -202,14 +209,25 @@ export function ModulePage({ page, staffWorkflow }: { page: string; staffWorkflo
 
   if (page === "Activity audit") return <AuditPage query={query} setQuery={setQuery} entries={auditEntries} workspace={workspace} generatedBy={authSession?.administrator ?? "Workspace administrator"} />;
 
+  const createAction = (!staff || canCreate) && <Button disabled={!canCreate} onClick={() => {
+    if (organisation && activeWorkflow !== "hq") setActiveWorkflow("units");
+    setCreateOpen(true);
+  }}><Plus className="size-4" />{staffCategory ? staffActions[staffCategory.id] ?? "Add record" : activeWorkflow === "hq" ? "Add main branch profile" : copy.action}</Button>;
+
   return <div className="space-y-6">
     {staffCategory && backToStaff}
     <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
       <div><div className="mb-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.13em] text-[var(--brand)]"><span className="h-px w-5 bg-[var(--brand)]" />{workspaceLevelLabel(workspace.level)} workspace</div><h2 className="font-display text-2xl font-semibold tracking-[-0.035em] text-[#17271f] sm:text-[28px]">{staffCategory?.label ?? copy.title}</h2><p className="mt-1.5 max-w-2xl text-sm text-[#758179]">{staffCategory?.description ?? copy.description}</p></div>
-      {(!staff || canCreate) && <Button disabled={!canCreate} onClick={() => {
-        if (organisation && activeWorkflow !== "hq") setActiveWorkflow("units");
-        setCreateOpen(true);
-      }}><Plus className="size-4" />{staffCategory ? staffActions[staffCategory.id] ?? "Add record" : activeWorkflow === "hq" ? "Add main branch profile" : copy.action}</Button>}
+      {staffCategory?.id === "staff" ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button asChild variant="outline">
+            <Link to="/staff/$workflow" params={{ workflow: "ordination" }}>
+              <BookOpenCheck aria-hidden className="size-4" />Ordination
+            </Link>
+          </Button>
+          {createAction}
+        </div>
+      ) : createAction}
     </section>
 
     {organisation && <div className="space-y-2">
