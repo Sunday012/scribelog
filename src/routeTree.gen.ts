@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as InviteRouteImport } from './routes/invite'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ReturningRouteImport } from './routes/returning'
 import { Route as StaffIndexRouteImport } from './routes/staff.index'
@@ -25,6 +26,11 @@ const IndexRoute = IndexRouteImport.update({
 const DashboardRoute = DashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InviteRoute = InviteRouteImport.update({
+  id: '/invite',
+  path: '/invite',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -56,6 +62,7 @@ const WorkspaceLevelRoute = WorkspaceLevelRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/dashboard': typeof DashboardRoute
+  '/invite': typeof InviteRoute
   '/login': typeof LoginRoute
   '/returning': typeof ReturningRoute
   '/staff/$workflow': typeof StaffWorkflowRoute
@@ -65,6 +72,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/dashboard': typeof DashboardRoute
+  '/invite': typeof InviteRoute
   '/login': typeof LoginRoute
   '/returning': typeof ReturningRoute
   '/staff/$workflow': typeof StaffWorkflowRoute
@@ -75,6 +83,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/dashboard': typeof DashboardRoute
+  '/invite': typeof InviteRoute
   '/login': typeof LoginRoute
   '/returning': typeof ReturningRoute
   '/staff/$workflow': typeof StaffWorkflowRoute
@@ -86,6 +95,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/dashboard'
+    | '/invite'
     | '/login'
     | '/returning'
     | '/staff/$workflow'
@@ -95,6 +105,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/dashboard'
+    | '/invite'
     | '/login'
     | '/returning'
     | '/staff/$workflow'
@@ -104,6 +115,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/dashboard'
+    | '/invite'
     | '/login'
     | '/returning'
     | '/staff/$workflow'
@@ -114,6 +126,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   DashboardRoute: typeof DashboardRoute
+  InviteRoute: typeof InviteRoute
   LoginRoute: typeof LoginRoute
   ReturningRoute: typeof ReturningRoute
   StaffWorkflowRoute: typeof StaffWorkflowRoute
@@ -135,6 +148,13 @@ declare module '@tanstack/react-router' {
       path: '/dashboard'
       fullPath: '/dashboard'
       preLoaderRoute: typeof DashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/invite': {
+      id: '/invite'
+      path: '/invite'
+      fullPath: '/invite'
+      preLoaderRoute: typeof InviteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -178,6 +198,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   DashboardRoute: DashboardRoute,
+  InviteRoute: InviteRoute,
   LoginRoute: LoginRoute,
   ReturningRoute: ReturningRoute,
   StaffWorkflowRoute: StaffWorkflowRoute,

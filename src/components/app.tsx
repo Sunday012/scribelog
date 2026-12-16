@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useNavigate } from "@tanstack/react-router";
+import { clearWorkspaceWelcome, hasWorkspaceWelcome, WorkspaceWelcome } from "./workspace-welcome";
 import { AppSidebar } from "./app-sidebar";
 import { Overview } from "./overview";
 import { ModulePage } from "./module-page";
@@ -52,6 +53,7 @@ export function App({ requiredLevel, staffRoute = false, staffWorkflow }: {
     if (page === "Staff & roles") void navigate({ to: "/staff" });
     else if (staffRoute) void navigate({ to: "/dashboard" });
   };
+  const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -99,6 +101,10 @@ export function App({ requiredLevel, staffRoute = false, staffWorkflow }: {
     document.documentElement.dataset.accent = accent;
   }, [accent]);
 
+  useEffect(() => {
+    setWelcomeOpen(Boolean(hydrated && authSession && !staffRoute && hasWorkspaceWelcome(workspace.code)));
+  }, [authSession, hydrated, staffRoute, workspace.code]);
+
   const accessReady = hydrated && authSession && matchesRoute;
   if (!accessReady) return <div className="grid min-h-[100dvh] place-items-center bg-[#f4f6f3] text-sm font-semibold text-[#607068]">Verifying workspace access…</div>;
 
@@ -112,7 +118,7 @@ export function App({ requiredLevel, staffRoute = false, staffWorkflow }: {
             <div className="flex items-center gap-2 text-xs font-medium text-[#849089]">
               <span>{workspaceLevelLabel(workspace.level)} workspace</span><span className="text-[#c4cbc7]">/</span><span className="truncate text-[#59665f]">{activePage}</span>
             </div>
-            <h1 className="mt-0.5 truncate font-display text-lg font-semibold tracking-[-0.02em] text-[#17251e]">{activePage}</h1>
+            <h1 id="workspace-page-title" tabIndex={-1} className="mt-0.5 truncate font-display text-lg font-semibold tracking-[-0.02em] text-[#17251e]">{activePage}</h1>
           </div>
 
           <button onClick={() => setSearchOpen(true)} className="mr-2 hidden h-10 w-[250px] items-center gap-2 rounded-xl border border-[#dfe4e0] bg-[#f8faf8] px-3 text-sm text-[#8a958f] transition hover:border-[#bac6bf] hover:bg-white xl:flex">
@@ -151,6 +157,10 @@ export function App({ requiredLevel, staffRoute = false, staffWorkflow }: {
 
       <button onClick={() => setCreateOpen(true)} className="fixed bottom-5 right-5 z-30 flex size-14 items-center justify-center rounded-2xl bg-[var(--brand)] text-white shadow-xl sm:hidden" aria-label="Create new"><Plus className="size-6" /></button>
 
+      {welcomeOpen && <WorkspaceWelcome onClose={() => {
+        clearWorkspaceWelcome(workspace.code);
+        setWelcomeOpen(false);
+      }} />}
       <SearchDialog navigation={workspaceNavigation} open={searchOpen} onOpenChange={setSearchOpen} inputRef={searchRef} onSelect={(page) => { selectPage(page); setSearchOpen(false); }} />
       <CreateDialog key={activePage} open={createOpen} onOpenChange={setCreateOpen} activePage={activePage} onOrganisation={() => { setCreateOpen(false); selectPage("Organisation"); }} />
     </div>

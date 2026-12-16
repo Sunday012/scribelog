@@ -5,7 +5,7 @@ import { prepareChurchLogo, saveChurchProfile, type ChurchProfile } from "@/lib/
 import type { WorkspaceIdentity } from "@/lib/data";
 import { useAppStore } from "@/store/app-store";
 
-export function ChurchProfileStep({ workspace, preview }: { workspace: WorkspaceIdentity; preview: boolean }) {
+export function ChurchProfileStep({ workspace, preview, onContinue }: { workspace: WorkspaceIdentity; preview: boolean; onContinue: () => void }) {
   const putPreview = useAppStore((state) => state.setPreviewChurchProfile);
   const [contactEmail, setContactEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -46,7 +46,7 @@ export function ChurchProfileStep({ workspace, preview }: { workspace: Workspace
       }
       if (preview) putPreview(workspace.code, profile);
       else await saveChurchProfile(workspace.code, profile);
-      window.location.replace("/dashboard");
+      onContinue();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Could not save the church profile.");
     } finally {
@@ -81,9 +81,9 @@ export function ChurchProfileStep({ workspace, preview }: { workspace: Workspace
           <AccessField label="Website" type="url" autoComplete="url" placeholder="https://example.org" maxLength={300} value={website} onChange={(event) => setWebsite(event.target.value)} />
           {error && <p role="alert" className="rounded-lg bg-[#592b26] p-3 text-sm text-[#ffe3da]">{error}</p>}
           <button type="submit" disabled={saving || preparing} className={accessActionClass}>
-            {saving ? "Saving…" : "Save and open dashboard"}<ArrowRight aria-hidden className="size-4" />
+            {saving ? "Saving…" : "Save and continue"}<ArrowRight aria-hidden className="size-4" />
           </button>
-          <button type="button" disabled={saving || preparing} onClick={() => window.location.replace("/dashboard")} className="text-sm text-[#e1bb72] hover:underline">Skip for now</button>
+          <button type="button" disabled={saving || preparing} onClick={onContinue} className="text-sm text-[#e1bb72] hover:underline">Skip for now</button>
         </form>
       </section>
     </AccessLayout>
