@@ -10,8 +10,8 @@ import { signOutFromSupabase } from "@/lib/supabase";
 
 import { workspaceLevelLabel } from "@/lib/display-labels";
 
-export function AppSidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { activePage, workspace, authSession, setActivePage, setWorkspace, signOut } = useAppStore();
+export function AppSidebar({ open, onClose, activePage, onSelect }: { open: boolean; onClose: () => void; activePage: string; onSelect: (page: string) => void }) {
+  const { workspace, authSession, setWorkspace, signOut } = useAppStore();
   const navigation = navigationFor(workspace.level);
   const levelLabel = workspaceLevelLabel(workspace.level);
   const accessibleWorkspaces = authSession?.workspaces ?? [];
@@ -43,7 +43,7 @@ export function AppSidebar({ open, onClose }: { open: boolean; onClose: () => vo
 
       <nav aria-label="Dashboard navigation" className="scrollbar-none flex-1 overflow-y-auto px-3 py-2">
         {navigation.map((group) => (
-          <SidebarGroup key={group.label} group={group} activePage={activePage} onSelect={setActivePage} />
+          <SidebarGroup key={group.label} group={group} activePage={activePage} onSelect={onSelect} />
         ))}
       </nav>
 

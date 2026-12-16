@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { useNavigate } from "@tanstack/react-router";
 import { AppSidebar } from "./app-sidebar";
 import { Overview } from "./overview";
 import { ModulePage } from "./module-page";
@@ -38,8 +39,19 @@ const accentOptions: Array<{ value: Accent; label: string; color: string }> = [
   { value: "plum", label: "Plum", color: "#75547d" },
 ];
 
-export function App({ requiredLevel }: { requiredLevel?: WorkspaceLevel }) {
-  const { activePage, accent, workspace, authSession, sidebarOpen, setActivePage, setAccent, setSidebarOpen } = useAppStore();
+export function App({ requiredLevel, staffRoute = false, staffWorkflow }: {
+  requiredLevel?: WorkspaceLevel;
+  staffRoute?: boolean;
+  staffWorkflow?: string;
+}) {
+  const { activePage: savedPage, accent, workspace, authSession, sidebarOpen, setActivePage, setAccent, setSidebarOpen } = useAppStore();
+  const navigate = useNavigate();
+  const activePage = staffRoute ? "Staff & roles" : savedPage;
+  const selectPage = (page: string) => {
+    setActivePage(page);
+    if (page === "Staff & roles") void navigate({ to: "/staff" });
+    else if (staffRoute) void navigate({ to: "/dashboard" });
+  };
   const [searchOpen, setSearchOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -92,7 +104,7 @@ export function App({ requiredLevel }: { requiredLevel?: WorkspaceLevel }) {
 
   return (
     <div className={cn("app-root min-h-screen bg-[#f4f6f3] text-[#1c2923]", `theme-${accent}`, dark && "dark-mode")}>
-      <AppSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <AppSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} activePage={activePage} onSelect={selectPage} />
       <div className="min-h-screen lg:pl-[264px]">
         <header className="sticky top-0 z-30 flex h-[72px] items-center border-b border-[#e3e7e3] bg-white/90 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
           <Button variant="ghost" size="icon" className="mr-2 lg:hidden" onClick={() => setSidebarOpen(true)} aria-label="Open menu"><Menu className="size-5" /></Button>
@@ -133,14 +145,14 @@ export function App({ requiredLevel }: { requiredLevel?: WorkspaceLevel }) {
         </header>
 
         <main className="mx-auto max-w-[1520px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-          {activePage === "Overview" ? <Overview onCreate={() => setCreateOpen(true)} /> : <ModulePage key={`${activePage}-${workspace.code}`} page={activePage} />}
+          {activePage === "Overview" ? <Overview onCreate={() => setCreateOpen(true)} /> : <ModulePage key={`${activePage}-${workspace.code}-${staffWorkflow ?? ""}`} page={activePage} staffWorkflow={staffWorkflow} />}
         </main>
       </div>
 
       <button onClick={() => setCreateOpen(true)} className="fixed bottom-5 right-5 z-30 flex size-14 items-center justify-center rounded-2xl bg-[var(--brand)] text-white shadow-xl sm:hidden" aria-label="Create new"><Plus className="size-6" /></button>
 
-      <SearchDialog navigation={workspaceNavigation} open={searchOpen} onOpenChange={setSearchOpen} inputRef={searchRef} onSelect={(page) => { setActivePage(page); setSearchOpen(false); }} />
-      <CreateDialog key={activePage} open={createOpen} onOpenChange={setCreateOpen} activePage={activePage} onOrganisation={() => { setCreateOpen(false); setActivePage("Organisation"); }} />
+      <SearchDialog navigation={workspaceNavigation} open={searchOpen} onOpenChange={setSearchOpen} inputRef={searchRef} onSelect={(page) => { selectPage(page); setSearchOpen(false); }} />
+      <CreateDialog key={activePage} open={createOpen} onOpenChange={setCreateOpen} activePage={activePage} onOrganisation={() => { setCreateOpen(false); selectPage("Organisation"); }} />
     </div>
   );
 }

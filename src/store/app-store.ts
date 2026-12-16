@@ -71,8 +71,8 @@ export const useAppStore = create<AppState>()(
           reference: `${record.page.slice(0, 3).toUpperCase()}-${sequence}`,
           createdAt: new Date().toISOString(),
         };
-        const isAsset = record.page === "Assets";
-        if (record.page === "Organisation" || (isAsset && !workspace.code.startsWith("preview-"))) {
+        const needsConfirmedSave = record.page === "Assets" || record.page === "Staff & roles";
+        if (record.page === "Organisation" || (needsConfirmedSave && !workspace.code.startsWith("preview-"))) {
           await syncModuleRecord(created, workspace.code, true);
         }
         set((state) => ({
@@ -86,7 +86,7 @@ export const useAppStore = create<AppState>()(
             occurredAt: created.createdAt,
           }, ...state.auditEntries],
         }));
-        if (record.page !== "Organisation" && !isAsset) void syncModuleRecord(created, workspace.code);
+        if (record.page !== "Organisation" && !needsConfirmedSave) void syncModuleRecord(created, workspace.code);
         return created;
       },
       updateRecordStatus: (id, status) => {
