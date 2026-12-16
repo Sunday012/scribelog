@@ -1,4 +1,4 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { createContext, useContext, useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { Building2, ChevronRight, ImagePlus } from "lucide-react";
 import { loadChurchProfile, prepareChurchLogo, saveChurchProfile, type ChurchProfile } from "@/lib/church-profile";
 import type { WorkspaceIdentity } from "@/lib/data";
@@ -14,7 +14,7 @@ type ProfileState =
   | { status: "error" }
   | { status: "ready"; profile: ChurchProfile | null };
 
-function useWorkspaceProfile(workspace: WorkspaceIdentity) {
+function useLoadWorkspaceProfile(workspace: WorkspaceIdentity) {
   const preview = workspace.code.startsWith("preview-");
   const cloud = !preview && isSupabaseConfigured;
   const local = useAppStore((state) => state.previewChurchProfiles[workspace.code]);
@@ -50,8 +50,21 @@ function useWorkspaceProfile(workspace: WorkspaceIdentity) {
   return { state, canEdit, save, retry };
 }
 
+const WorkspaceProfileContext = createContext<ReturnType<typeof useLoadWorkspaceProfile> | null>(null);
+
+export function WorkspaceProfileProvider({ workspace, children }: { workspace: WorkspaceIdentity; children: ReactNode }) {
+  const profile = useLoadWorkspaceProfile(workspace);
+  return <WorkspaceProfileContext.Provider value={profile}>{children}</WorkspaceProfileContext.Provider>;
+}
+
+export function useWorkspaceProfile() {
+  const profile = useContext(WorkspaceProfileContext);
+  if (!profile) throw new Error("Workspace profile is only available in the workspace.");
+  return profile;
+}
+
 export function ChurchSummary({ workspace }: { workspace: WorkspaceIdentity }) {
-  const { state } = useWorkspaceProfile(workspace);
+  const { state } = useWorkspaceProfile();
   const profile = state.status === "ready" ? state.profile : null;
   const initials = workspace.name.trim().split(/\s+/).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
   const facts = [
@@ -88,7 +101,7 @@ export function ChurchSummary({ workspace }: { workspace: WorkspaceIdentity }) {
 }
 
 export function GeneralInformation({ workspace }: { workspace: WorkspaceIdentity }) {
-  const { state, canEdit, save, retry } = useWorkspaceProfile(workspace);
+  const { state, canEdit, save, retry } = useWorkspaceProfile();
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");

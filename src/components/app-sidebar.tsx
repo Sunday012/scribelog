@@ -6,12 +6,15 @@ import { cn } from "@/lib/utils";
 import { useAppStore } from "@/store/app-store";
 import { Button } from "./ui/button";
 import { ScribeMark } from "./brand-mark";
+import { useWorkspaceProfile } from "./workspace-church-profile";
 import { signOutFromSupabase } from "@/lib/supabase";
 
 import { workspaceLevelLabel } from "@/lib/display-labels";
 
 export function AppSidebar({ open, onClose, activePage, onSelect }: { open: boolean; onClose: () => void; activePage: string; onSelect: (page: string) => void }) {
   const { workspace, authSession, setWorkspace, signOut } = useAppStore();
+  const { state: churchProfile } = useWorkspaceProfile();
+  const logo = churchProfile.status === "ready" ? churchProfile.profile?.logoDataUrl : null;
   const navigation = navigationFor(workspace.level);
   const levelLabel = workspaceLevelLabel(workspace.level);
   const accessibleWorkspaces = authSession?.workspaces ?? [];
@@ -29,12 +32,12 @@ export function AppSidebar({ open, onClose, activePage, onSelect }: { open: bool
       </div>
       <div className="px-3 pb-2 pt-4">
         <DropdownMenu.Root>
-          <DropdownMenu.Trigger asChild><button className="flex w-full items-center gap-3 rounded-xl border border-white/10 bg-white/[0.07] p-2.5 text-left transition hover:bg-white/[0.11]"><span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#d8aa58] text-sm font-black text-[#173f35]">{levelLabel.slice(0, 1)}</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{workspace.name}</span><span className="mt-0.5 block text-[10px] font-semibold uppercase tracking-[0.12em] text-white/50">{levelLabel} workspace</span></span><ChevronsUpDown className="size-4 text-white/45" /></button></DropdownMenu.Trigger>
+          <DropdownMenu.Trigger asChild><button className="flex w-full items-center gap-3 rounded-xl border border-white/10 bg-white/[0.07] p-2.5 text-left transition hover:bg-white/[0.11]"><WorkspaceBadge key={logo} logo={logo} label={levelLabel} /><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{workspace.name}</span><span className="mt-0.5 block text-[10px] font-semibold uppercase tracking-[0.12em] text-white/50">{levelLabel} workspace</span></span><ChevronsUpDown className="size-4 text-white/45" /></button></DropdownMenu.Trigger>
           <DropdownMenu.Portal><DropdownMenu.Content sideOffset={8} align="start" className="z-[60] w-[238px] rounded-2xl border border-[#e0e6e2] bg-white p-2 text-[#27352e] shadow-2xl outline-none">
             <div className="px-2.5 pb-2 pt-1 text-[10px] font-bold uppercase tracking-[0.12em] text-[#98a19b]">Switch workspace</div>
             {accessibleWorkspaces.map((item) => {
               const itemLabel = workspaceLevelLabel(item.level);
-              return <DropdownMenu.Item key={item.code} onSelect={() => { setWorkspace(item); window.location.assign("/dashboard"); }} className="flex cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 outline-none hover:bg-[#f1f5f2]"><span className="grid size-8 place-items-center rounded-lg bg-[var(--brand-soft)] text-xs font-black text-[var(--brand)]">{itemLabel[0]}</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{item.name}</span><span className="block text-[10px] text-[#88938c]">{itemLabel}</span></span>{workspace.code === item.code && <span className="size-1.5 rounded-full bg-[var(--brand)]" />}</DropdownMenu.Item>;
+              return <DropdownMenu.Item key={item.code} onSelect={() => { setWorkspace(item); window.location.assign("/dashboard"); }} className="flex cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 outline-none hover:bg-[#f1f5f2]"><WorkspaceBadge key={workspace.code === item.code ? logo : undefined} logo={workspace.code === item.code ? logo : null} label={itemLabel} compact /><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{item.name}</span><span className="block text-[10px] text-[#88938c]">{itemLabel}</span></span>{workspace.code === item.code && <span className="size-1.5 rounded-full bg-[var(--brand)]" />}</DropdownMenu.Item>;
             })}
             {accessibleWorkspaces.length === 1 && <div className="px-2.5 py-2 text-[11px] leading-4 text-[#8a958e]">Your account is restricted to this church workspace.</div>}
           </DropdownMenu.Content></DropdownMenu.Portal>
@@ -52,6 +55,18 @@ export function AppSidebar({ open, onClose, activePage, onSelect }: { open: bool
       </div>
     </aside>
   </>;
+}
+
+function WorkspaceBadge({ logo, label, compact }: { logo?: string | null; label: string; compact?: boolean }) {
+  const [failed, setFailed] = useState(false);
+  const image = failed ? null : logo;
+  return <span aria-hidden="true" className={cn(
+    "grid shrink-0 place-items-center overflow-hidden rounded-lg font-black",
+    compact ? "size-8 bg-[var(--brand-soft)] text-xs text-[var(--brand)]" : "size-9 bg-[#d8aa58] text-sm text-[#173f35]",
+    image && "bg-white",
+  )}>
+    {image ? <img src={image} alt="" className="size-full object-contain" onError={() => setFailed(true)} /> : label[0]}
+  </span>;
 }
 
 function SidebarGroup({ group, activePage, onSelect }: {
