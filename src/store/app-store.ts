@@ -30,7 +30,7 @@ interface AppState {
   signIn: (session: NonNullable<AppState["authSession"]>, workspace: WorkspaceIdentity) => void;
   signOut: () => void;
   setSidebarOpen: (open: boolean) => void;
-  addModuleRecord: (record: Omit<ModuleRecord, "id" | "reference" | "createdAt">) => Promise<ModuleRecord>;
+  addModuleRecord: (record: Omit<ModuleRecord, "id" | "reference" | "createdAt">, assetDraft?: { id: string; workspaceCode: string }) => Promise<ModuleRecord>;
   updateRecordStatus: (id: string, status: ModuleRecord["status"]) => void;
   setHierarchy: (workspaceCode: string, levels: HierarchyLevel[]) => void;
   setPreviewChurchProfile: (workspaceCode: string, profile: ChurchProfile) => void;
@@ -58,17 +58,23 @@ export const useAppStore = create<AppState>()(
       signIn: (authSession, workspace) => set((state) => ({ authSession, workspace, activePage: "Overview", hierarchyLevels: state.workspaceHierarchies[workspace.code] ?? defaultHierarchyLevels })),
       signOut: () => set({ authSession: null, workspace: workspaces[0], activePage: "Overview", hierarchyLevels: defaultHierarchyLevels }),
       setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
-      addModuleRecord: async (record) => {
+      addModuleRecord: async (record, assetDraft) => {
         const sequence = Date.now().toString().slice(-6);
         const { workspace, authSession } = get();
+        if (assetDraft && assetDraft.workspaceCode !== workspace.code) {
+          throw new Error("The workspace changed. Reopen the asset form.");
+        }
         const created: ModuleRecord = {
           ...record,
           workspaceCode: workspace.code,
-          id: crypto.randomUUID(),
+          id: assetDraft?.id ?? crypto.randomUUID(),
           reference: `${record.page.slice(0, 3).toUpperCase()}-${sequence}`,
           createdAt: new Date().toISOString(),
         };
-        if (record.page === "Organisation") await syncModuleRecord(created, workspace.code, true);
+        const isAsset = record.page === "Assets";
+        if (record.page === "Organisation" || (isAsset && !workspace.code.startsWith("preview-"))) {
+          await syncModuleRecord(created, workspace.code, true);
+        }
         set((state) => ({
           moduleRecords: [created, ...state.moduleRecords],
           auditEntries: [{
@@ -80,7 +86,7 @@ export const useAppStore = create<AppState>()(
             occurredAt: created.createdAt,
           }, ...state.auditEntries],
         }));
-        if (record.page !== "Organisation") void syncModuleRecord(created, workspace.code);
+        if (record.page !== "Organisation" && !isAsset) void syncModuleRecord(created, workspace.code);
         return created;
       },
       updateRecordStatus: (id, status) => {

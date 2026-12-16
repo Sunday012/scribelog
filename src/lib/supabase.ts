@@ -55,9 +55,9 @@ export async function saveWorkspaceHierarchy(workspaceCode: string, levels: Hier
   if (error) throw new Error(error.message);
 }
 
-export async function loadOrganisationRecords(workspaceCode: string): Promise<ModuleRecord[]> {
+export async function loadWorkspaceRecords(workspaceCode: string, module: "Organisation" | "Assets"): Promise<ModuleRecord[]> {
   if (!supabase) return [];
-  const { data, error } = await supabase.from("records").select("*").eq("workspace_code", workspaceCode).eq("module", "Organisation");
+  const { data, error } = await supabase.from("records").select("*").eq("workspace_code", workspaceCode).eq("module", module);
   if (error) throw new Error(error.message);
   return (data ?? []).map((row) => ({
     id: row.id, workspaceCode, page: row.module, workflow: row.workflow,
