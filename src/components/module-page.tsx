@@ -172,6 +172,16 @@ export function ModulePage({ page, staffWorkflow }: { page: string; staffWorkflo
   );
   const appointments = staffAppointments ? pageRecords.filter((record) => record.workflow === "appointments") : [];
   const staffSourcePage = staffCategory?.id === "staff" || staffCategory?.id === "ordination";
+  const currentAppointments = new Map<string, ModuleRecord>();
+  for (const appointment of appointments) {
+    const personId = appointmentPersonId(appointment);
+    if (!personId) continue;
+    const current = currentAppointments.get(personId);
+    if (!current || appointment.date > current.date ||
+      (appointment.date === current.date && appointment.createdAt > current.createdAt)) {
+      currentAppointments.set(personId, appointment);
+    }
+  }
   const openPerson = (person: ModuleRecord, trigger: HTMLButtonElement | null) => {
     appointmentTrigger.current = trigger;
     setAppointmentPerson(person);
@@ -308,7 +318,8 @@ export function ModulePage({ page, staffWorkflow }: { page: string; staffWorkflo
 
     <section className="panel overflow-hidden print:shadow-none">
       <div className="flex flex-col gap-3 border-b border-[#e9ece9] p-4 sm:flex-row sm:items-center sm:p-5 print:hidden"><div className="relative flex-1 sm:max-w-sm"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#99a39c]" /><input aria-label={`Search ${page.toLowerCase()}`} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={staff ? "Search staff by name…" : `Search ${selected?.label.toLowerCase() ?? page.toLowerCase()}...`} className="h-10 w-full rounded-xl border border-[#dfe4e0] bg-[#f9faf9] pl-9 pr-3 text-sm outline-none focus:border-[var(--brand)] focus:bg-white focus:ring-4 focus:ring-[var(--brand)]/10" /></div><Button variant="outline"><Filter className="size-4" />Filter</Button><Button variant="outline" onClick={async () => { const { downloadModuleReportPdf } = await import("@/lib/pdf"); downloadModuleReportPdf({ page, workflow: selected?.label ?? page, records, workspace, generatedBy: authSession?.administrator ?? "Workspace administrator" }); }}><FileDown className="size-4" />PDF report</Button><Button variant="outline" onClick={exportRows}><Download className="size-4" />CSV</Button></div>
-      {staff && <RecordList records={visiblePeople} showStatusAndDate={false} ariaLabel="Staff roster"
+      {staff && <RecordList records={visiblePeople} ariaLabel="Staff roster"
+        recordMetadata={(person) => staffSourcePage ? person : currentAppointments.get(person.id)}
         onOpen={staffAppointments ? openPerson : undefined}
         onApprove={staffSourcePage && canCreate ? (id) => updateRecordStatus(id, "Approved") : undefined}
         onDownload={staffSourcePage ? downloadRecord : undefined}
@@ -317,7 +328,7 @@ export function ModulePage({ page, staffWorkflow }: { page: string; staffWorkflo
       />}
       {(!staff || showStaffCategoryRecords) && <>
         {staff && <h3 className="border-t border-[#eef1ee] px-5 py-3 text-sm font-semibold">{staffAppointments ? "Unlinked appointments" : `${staffCategory?.label} records`}</h3>}
-        <RecordList records={displayedCategoryRecords} showStatusAndDate={!staff}
+        <RecordList records={displayedCategoryRecords}
           onApprove={staff && !canCreate ? undefined : (id) => updateRecordStatus(id, "Approved")}
           onDownload={downloadRecord}
         />
@@ -468,12 +479,12 @@ function StructureDesigner({ levels, workspace, canEdit, unitRecords }: {
   );
 }
 
-function RecordList({ records, onApprove, onDownload, onOpen, showStatusAndDate = true, ariaLabel = "Records", emptyTitle, emptyDetail }: {
+function RecordList({ records, onApprove, onDownload, onOpen, recordMetadata = (record) => record, ariaLabel = "Records", emptyTitle, emptyDetail }: {
   records: ModuleRecord[];
   onApprove?: (id: string) => void;
   onDownload?: (record: ModuleRecord) => void;
   onOpen?: (record: ModuleRecord, trigger: HTMLButtonElement | null) => void;
-  showStatusAndDate?: boolean;
+  recordMetadata?: (record: ModuleRecord) => Pick<ModuleRecord, "status" | "date"> | undefined;
   ariaLabel?: string;
   emptyTitle?: string;
   emptyDetail?: string;
@@ -509,20 +520,20 @@ function RecordList({ records, onApprove, onDownload, onOpen, showStatusAndDate 
 
   return <>
     <ul aria-label={ariaLabel} className="grid gap-3 p-4 md:hidden">
-      {records.map((record) => <li key={record.id} onClick={rowClick(record)} className={cn("rounded-2xl border border-[#e3e8e4] p-4", onOpen && "cursor-pointer hover:bg-[#f8faf8]")}>
+      {records.map((record) => { const metadata = recordMetadata(record); return <li key={record.id} onClick={rowClick(record)} className={cn("rounded-2xl border border-[#e3e8e4] p-4", onOpen && "cursor-pointer hover:bg-[#f8faf8]")}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="font-mono text-[10px] text-[#65736b]">{record.reference}</div>
             <div className="mt-1">{title(record)}</div>
             {record.detail && <p className="mt-0.5 truncate text-xs text-[#65736b]">{record.detail}</p>}
           </div>
-          {showStatusAndDate && <StatusBadge status={record.status} />}
+          {metadata && <StatusBadge status={metadata.status} />}
         </div>
         <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#edf0ed] pt-3 text-xs text-[#65736b]">
-          <span>{record.unit}{showStatusAndDate && ` · ${formatDate(record.date)}`}</span>
+          <span>{record.unit}{metadata && ` · ${formatDate(metadata.date)}`}</span>
           {hasActions && actions(record)}
         </div>
-      </li>)}
+      </li>; })}
     </ul>
     <div className="hidden overflow-x-auto md:block">
       <table aria-label={ariaLabel} className="w-full min-w-[840px] text-left">
@@ -530,11 +541,11 @@ function RecordList({ records, onApprove, onDownload, onOpen, showStatusAndDate 
           <th scope="col" className="px-5 py-3.5">Record</th>
           <th scope="col" className="px-5 py-3.5">Reference</th>
           <th scope="col" className="px-5 py-3.5">Unit</th>
-          {showStatusAndDate && <><th scope="col" className="px-5 py-3.5">Date</th><th scope="col" className="px-5 py-3.5">Status</th></>}
+          <th scope="col" className="px-5 py-3.5">Date</th><th scope="col" className="px-5 py-3.5">Status</th>
           {hasActions && <th scope="col" className="px-5 py-3.5 print:hidden"><span className="sr-only">Actions</span></th>}
         </tr></thead>
         <tbody className="divide-y divide-[#eef1ee]">
-          {records.map((record) => <tr key={record.id} onClick={rowClick(record)} className={cn("group hover:bg-[#f8faf8]", onOpen && "cursor-pointer")}>
+          {records.map((record) => { const metadata = recordMetadata(record); return <tr key={record.id} onClick={rowClick(record)} className={cn("group hover:bg-[#f8faf8]", onOpen && "cursor-pointer")}>
             <td className="px-5 py-4">
               <div className="flex items-center gap-3">
                 <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]">{record.attachment?.endsWith(".mp3") ? <FileAudio aria-hidden className="size-4" /> : <FileText aria-hidden className="size-4" />}</span>
@@ -543,9 +554,9 @@ function RecordList({ records, onApprove, onDownload, onOpen, showStatusAndDate 
             </td>
             <td className="px-5 py-4 font-mono text-xs text-[#65736b]">{record.reference}</td>
             <td className="px-5 py-4 text-sm text-[#56645c]">{record.unit}</td>
-            {showStatusAndDate && <><td className="px-5 py-4 text-sm text-[#56645c]">{formatDate(record.date)}</td><td className="px-5 py-4"><StatusBadge status={record.status} /></td></>}
+            <td className="px-5 py-4 text-sm text-[#56645c]">{metadata ? formatDate(metadata.date) : "—"}</td><td className="px-5 py-4">{metadata ? <StatusBadge status={metadata.status} /> : "—"}</td>
             {hasActions && <td className="px-5 py-4 print:hidden">{actions(record)}</td>}
-          </tr>)}
+          </tr>; })}
         </tbody>
       </table>
     </div>
