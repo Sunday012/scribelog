@@ -113,7 +113,7 @@ function AssetWorkflowRail({ children }: { children: React.ReactNode }) {
 
   return (
     <div ref={rail} role="region" aria-label="Assets workflows" tabIndex={0}
-      className="overflow-x-auto scroll-px-8 rounded-2xl pb-2 [scrollbar-width:thin] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]"
+      className="overflow-x-auto scroll-px-8 rounded-2xl pb-2 scrollbar-none [&::-webkit-scrollbar]:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]"
       style={{ maskImage }}>
       <div className="flex w-max min-w-full flex-nowrap gap-2 px-0.5 pb-1 pt-0.5">{children}</div>
     </div>
