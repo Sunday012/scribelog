@@ -13,6 +13,8 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ReturningRouteImport } from './routes/returning'
+import { Route as StaffIndexRouteImport } from './routes/staff.index'
+import { Route as StaffWorkflowRouteImport } from './routes/staff.$workflow'
 import { Route as WorkspaceLevelRouteImport } from './routes/workspace.$level'
 
 const IndexRoute = IndexRouteImport.update({
@@ -35,6 +37,16 @@ const ReturningRoute = ReturningRouteImport.update({
   path: '/returning',
   getParentRoute: () => rootRouteImport,
 } as any)
+const StaffIndexRoute = StaffIndexRouteImport.update({
+  id: '/staff/',
+  path: '/staff/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StaffWorkflowRoute = StaffWorkflowRouteImport.update({
+  id: '/staff/$workflow',
+  path: '/staff/$workflow',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WorkspaceLevelRoute = WorkspaceLevelRouteImport.update({
   id: '/workspace/$level',
   path: '/workspace/$level',
@@ -46,14 +58,18 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof DashboardRoute
   '/login': typeof LoginRoute
   '/returning': typeof ReturningRoute
+  '/staff/$workflow': typeof StaffWorkflowRoute
   '/workspace/$level': typeof WorkspaceLevelRoute
+  '/staff/': typeof StaffIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/dashboard': typeof DashboardRoute
   '/login': typeof LoginRoute
   '/returning': typeof ReturningRoute
+  '/staff/$workflow': typeof StaffWorkflowRoute
   '/workspace/$level': typeof WorkspaceLevelRoute
+  '/staff': typeof StaffIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -61,20 +77,38 @@ export interface FileRoutesById {
   '/dashboard': typeof DashboardRoute
   '/login': typeof LoginRoute
   '/returning': typeof ReturningRoute
+  '/staff/$workflow': typeof StaffWorkflowRoute
   '/workspace/$level': typeof WorkspaceLevelRoute
+  '/staff/': typeof StaffIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/dashboard' | '/login' | '/returning' | '/workspace/$level'
+  fullPaths:
+    | '/'
+    | '/dashboard'
+    | '/login'
+    | '/returning'
+    | '/staff/$workflow'
+    | '/workspace/$level'
+    | '/staff/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/dashboard' | '/login' | '/returning' | '/workspace/$level'
+  to:
+    | '/'
+    | '/dashboard'
+    | '/login'
+    | '/returning'
+    | '/staff/$workflow'
+    | '/workspace/$level'
+    | '/staff'
   id:
     | '__root__'
     | '/'
     | '/dashboard'
     | '/login'
     | '/returning'
+    | '/staff/$workflow'
     | '/workspace/$level'
+    | '/staff/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -82,7 +116,9 @@ export interface RootRouteChildren {
   DashboardRoute: typeof DashboardRoute
   LoginRoute: typeof LoginRoute
   ReturningRoute: typeof ReturningRoute
+  StaffWorkflowRoute: typeof StaffWorkflowRoute
   WorkspaceLevelRoute: typeof WorkspaceLevelRoute
+  StaffIndexRoute: typeof StaffIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -115,6 +151,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReturningRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/staff/': {
+      id: '/staff/'
+      path: '/staff'
+      fullPath: '/staff/'
+      preLoaderRoute: typeof StaffIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/staff/$workflow': {
+      id: '/staff/$workflow'
+      path: '/staff/$workflow'
+      fullPath: '/staff/$workflow'
+      preLoaderRoute: typeof StaffWorkflowRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/workspace/$level': {
       id: '/workspace/$level'
       path: '/workspace/$level'
@@ -130,7 +180,9 @@ const rootRouteChildren: RootRouteChildren = {
   DashboardRoute: DashboardRoute,
   LoginRoute: LoginRoute,
   ReturningRoute: ReturningRoute,
+  StaffWorkflowRoute: StaffWorkflowRoute,
   WorkspaceLevelRoute: WorkspaceLevelRoute,
+  StaffIndexRoute: StaffIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
