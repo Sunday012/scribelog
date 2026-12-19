@@ -15,10 +15,10 @@ Open `http://localhost:5174`.
 
 The UI is intentionally database-agnostic. Local interaction state lives in Zustand; domain data is currently supplied from `src/lib/data.ts`. A repository layer can later map the same models to Supabase (recommended when integrated auth, storage and realtime matter) or Neon (recommended for a Postgres-first backend).
 
-The product model supports separate Field, Area, District and Assembly workspaces connected through FAC codes, while keeping one reusable interface and component system.
+The main workspace defines its own tier names. Edit them in **Organisation → Manage structure**. In **Settings**, create a child workspace at a configured tier below the current unit, then open that workspace to manage the next level. Local congregations can create Individual workspaces. Older Organisation entries remain records and are not automatically provisioned as sign-in workspaces.
 
 ## Workspace invitations
 
-Apply `supabase/migrations/202612160002_workspace_invitations.sql` to the project's Supabase database to enable onboarding invites. The app creates shareable links; it does not deliver email. The invitation binds workspace access and role to the recipient's verified email, expires after seven days, and does not change existing members' roles. The **Member** option grants the existing view-only role. Only the workspace owner can issue links or grant the **Admin** role through this flow.
+Apply the repository's Supabase migrations in order, including `202612160002_workspace_invitations.sql` and `202612190001_tier_workspaces.sql`. The workspace owner can issue an invite from **Settings** for the current workspace or a child workspace they own. Copy the link or open an email draft. The app does not send invitation emails automatically. An invitation grants access only to its selected workspace, requires the recipient's verified email, expires after seven days, and leaves existing members' roles unchanged. **Member** is view-only.
 
-For a new invitee, Supabase email signup and confirmation must be enabled, with the app's `/returning` URL allowed for confirmation. After verifying, the recipient reopens their original invite link and signs in to join. Existing accounts can sign in and join directly. Church activation is not required for invitees.
+For a new invitee, Supabase email signup and confirmation must be enabled, with the app's `/returning` URL allowed for confirmation. After verifying, the recipient reopens their invite or enters its code at `/invite` and signs in to join. Existing accounts can sign in and join directly. Church activation is not required for invitees.

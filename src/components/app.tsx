@@ -26,6 +26,7 @@ import { clearWorkspaceWelcome, hasWorkspaceWelcome, WorkspaceWelcome } from "./
 import { AppSidebar } from "./app-sidebar";
 import { Overview } from "./overview";
 import { ModulePage } from "./module-page";
+import { WorkspaceSettings } from "./workspace-settings";
 import { StaffForm } from "./staff-form";
 import { Button } from "./ui/button";
 import { Dialog, DialogContent, DialogHeader } from "./ui/dialog";
@@ -48,8 +49,11 @@ export function App({ requiredLevel, staffRoute = false, staffWorkflow }: {
 }) {
   const { activePage: savedPage, accent, workspace, authSession, sidebarOpen, setActivePage, setAccent, setSidebarOpen } = useAppStore();
   const navigate = useNavigate();
-  const activePage = staffRoute ? "Staff & roles" : savedPage;
+  const workspaceNavigation = useMemo(() => navigationFor(workspace), [workspace]);
+  const requestedPage = staffRoute ? "Staff & roles" : savedPage;
+  const activePage = workspaceNavigation.some((group) => group.items.some((item) => item.label === requestedPage)) ? requestedPage : "Overview";
   const selectPage = (page: string) => {
+    if (!workspaceNavigation.some((group) => group.items.some((item) => item.label === page))) return;
     setActivePage(page);
     if (page === "Staff & roles") void navigate({ to: "/staff" });
     else if (staffRoute) void navigate({ to: "/dashboard" });
@@ -60,8 +64,8 @@ export function App({ requiredLevel, staffRoute = false, staffWorkflow }: {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [dark, setDark] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
-  const workspaceNavigation = useMemo(() => navigationFor(workspace.level), [workspace.level]);
   const matchesRoute = !requiredLevel || parseWorkspaceLevel(workspace.level) === requiredLevel;
+  const canQuickCreate = workspace.scope !== "individual" && workspace.role !== "viewer";
   const hydrated = useSyncExternalStore(
     (onStoreChange) => useAppStore.persist.onFinishHydration(onStoreChange),
     () => useAppStore.persist.hasHydrated(),
@@ -149,15 +153,17 @@ export function App({ requiredLevel, staffRoute = false, staffWorkflow }: {
             </DropdownMenu.Content></DropdownMenu.Portal>
           </DropdownMenu.Root>
 
-          <Button onClick={() => setCreateOpen(true)} className="ml-1 hidden sm:inline-flex"><Plus className="size-4" /> Create new</Button>
+          {canQuickCreate && <Button onClick={() => setCreateOpen(true)} className="ml-1 hidden sm:inline-flex"><Plus className="size-4" /> Create new</Button>}
         </header>
 
         <main className="mx-auto max-w-[1520px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-          {activePage === "Overview" ? <Overview onCreate={() => setCreateOpen(true)} /> : <ModulePage key={`${activePage}-${workspace.code}-${staffWorkflow ?? ""}`} page={activePage} staffWorkflow={staffWorkflow} />}
+          {activePage === "Overview" ? <Overview onCreate={() => setCreateOpen(true)} />
+            : activePage === "Settings" ? <WorkspaceSettings key={workspace.code} />
+            : <ModulePage key={`${activePage}-${workspace.code}-${staffWorkflow ?? ""}`} page={activePage} staffWorkflow={staffWorkflow} />}
         </main>
       </div>
 
-      <button onClick={() => setCreateOpen(true)} className="fixed bottom-5 right-5 z-30 flex size-14 items-center justify-center rounded-2xl bg-[var(--brand)] text-white shadow-xl sm:hidden" aria-label="Create new"><Plus className="size-6" /></button>
+      {canQuickCreate && <button onClick={() => setCreateOpen(true)} className="fixed bottom-5 right-5 z-30 flex size-14 items-center justify-center rounded-2xl bg-[var(--brand)] text-white shadow-xl sm:hidden" aria-label="Create new"><Plus className="size-6" /></button>}
 
       {welcomeOpen && <WorkspaceWelcome onClose={() => {
         clearWorkspaceWelcome(workspace.code);

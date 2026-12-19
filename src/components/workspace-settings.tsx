@@ -1,0 +1,175 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { Building2, Copy, Mail, Network, Plus, UserPlus } from "lucide-react";
+import { defaultHierarchyLevels, isRootWorkspace, type HierarchyLevel } from "@/lib/data";
+import { getAuthenticatedWorkspaces, supabase } from "@/lib/supabase";
+import { useAppStore } from "@/store/app-store";
+import { Button } from "./ui/button";
+
+type Invitation = { email: string; code: string; link: string };
+const fieldClass = "mt-1 block h-11 w-full rounded-lg border border-[#dbe3dd] bg-white px-3 text-sm focus-visible:outline-[var(--brand)]";
+
+export function WorkspaceSettings() {
+  const { authSession, workspace, hierarchyLevels, setActivePage } = useAppStore();
+  const preview = !supabase || workspace.code.startsWith("preview-");
+  const [levels, setLevels] = useState<HierarchyLevel[] | null>(preview ? hierarchyLevels : null);
+  const [loadError, setLoadError] = useState("");
+  const canCreate = ["owner", "admin"].includes(workspace.role) && workspace.scope !== "individual";
+  const children = (authSession?.workspaces ?? []).filter((item) => item.parentCode === workspace.code);
+  const targets = [workspace, ...children].filter((item) => item.role === "owner");
+
+  useEffect(() => {
+    if (preview || !supabase) return;
+    let current = true;
+    void supabase.rpc("workspace_structure", { p_workspace: workspace.code }).then(({ data, error }) => {
+      if (!current) return;
+      if (error) setLoadError("The workspace structure is unavailable. Check that the latest database migration is applied.");
+      else setLevels(Array.isArray(data) ? data : defaultHierarchyLevels);
+    });
+    return () => { current = false; };
+  }, [preview, workspace.code]);
+
+  const parentIndex = isRootWorkspace(workspace) ? 0 : (levels ?? []).findIndex((level) =>
+    workspace.hierarchyLevelId ? level.id === workspace.hierarchyLevelId : level.name.toLowerCase() === workspace.level.toLowerCase());
+  const childLevels = levels && parentIndex >= 0 ? levels.slice(parentIndex + 1) : [];
+  if (canCreate && parentIndex > 0 && levels && parentIndex === levels.length - 1) {
+    childLevels.push({ id: "__individual", name: "Individual", description: "Personal workspace" });
+  }
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-5">
+      <div>
+        <h2 className="font-display text-2xl font-semibold text-[#17271f]">Workspace settings</h2>
+        <p className="mt-1 text-sm text-[#65736b]">Manage the units and invitations for {workspace.name}.</p>
+      </div>
+      {(preview || loadError) && <p role="status" className="rounded-xl border border-[#dfe6e1] bg-white p-4 text-sm text-[#52635a]">{loadError || "Creating unit workspaces and sending invites requires a connected Supabase project."}</p>}
+      {workspace.scope !== "individual" && <section className="panel space-y-4 p-5 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 className="flex items-center gap-2 font-semibold"><Network className="size-4 text-[var(--brand)]" />Church structure</h3>
+            <p className="mt-1 text-sm text-[#65736b]">{levels?.map(({ name }) => name).join(" → ") || "Configured at the main workspace."}</p>
+          </div>
+          {isRootWorkspace(workspace) && <Button variant="outline" onClick={() => setActivePage("Organisation")}>Manage hierarchy</Button>}
+        </div>
+        {children.length > 0 && <ul aria-label="Child workspaces" className="divide-y divide-[#e7ece8] rounded-lg border border-[#e7ece8]">
+          {children.map((item) => <li key={item.code} className="flex items-center gap-3 px-3 py-2">
+            <Building2 aria-hidden className="size-4 shrink-0 text-[var(--brand)]" />
+            <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{item.name}</span><span className="text-xs text-[#65736b]">{item.level}</span></span>
+            <Button variant="ghost" onClick={() => { useAppStore.getState().setWorkspace(item); setActivePage("Overview"); }}>Open</Button>
+          </li>)}
+        </ul>}
+        {canCreate && childLevels.length > 0 && !preview && <CreateUnitForm levels={childLevels} parentCode={workspace.code} />}
+      </section>}
+      {targets.length > 0 && workspace.scope !== "individual" && <InviteForm key={workspace.code} targets={targets} disabled={preview} />}
+    </div>
+  );
+}
+
+function CreateUnitForm({ levels, parentCode }: { levels: HierarchyLevel[]; parentCode: string }) {
+  const [name, setName] = useState("");
+  const [level, setLevel] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [failed, setFailed] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!supabase || busy) return;
+    setBusy(true);
+    setMessage("");
+    setFailed(false);
+    try {
+      const { error } = await supabase.rpc("create_tier_workspace", { p_parent: parentCode, p_level: level, p_name: name.trim() });
+      if (error) throw new Error(error.message);
+      const memberships = await getAuthenticatedWorkspaces();
+      if (memberships.error) throw new Error("The workspace was created. Sign in again to refresh the workspace list.");
+      useAppStore.setState((state) => ({
+        authSession: state.authSession ? { ...state.authSession, workspaces: memberships.workspaces } : null,
+      }));
+      setMessage(`${name.trim()} was created and is ready for invitations.`);
+      setName("");
+      setLevel("");
+    } catch (error) {
+      setFailed(true);
+      setMessage(error instanceof Error ? error.message : "Could not create this workspace.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <form onSubmit={submit} className="grid gap-3 border-t border-[#e7ece8] pt-4 sm:grid-cols-2">
+    <label className="text-sm font-medium">Unit name<input className={fieldClass} required minLength={2} maxLength={100} value={name} onChange={(event) => setName(event.target.value)} /></label>
+    <label className="text-sm font-medium">Tier<select className={fieldClass} required value={level} onChange={(event) => setLevel(event.target.value)}>
+      <option value="">Choose a tier</option>
+      {levels.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+    </select></label>
+    <Button type="submit" disabled={busy} className="w-fit"><Plus className="size-4" />{busy ? "Creating…" : "Create unit workspace"}</Button>
+    {message && <p role={failed ? "alert" : "status"} className="text-sm sm:col-span-2">{message}</p>}
+  </form>;
+}
+
+function InviteForm({ targets, disabled }: { targets: Array<{ code: string; name: string; level: string }>; disabled: boolean }) {
+  const [target, setTarget] = useState("");
+  const [email, setEmail] = useState("");
+  const [role, setRole] = useState("viewer");
+  const [busy, setBusy] = useState(false);
+  const [invite, setInvite] = useState<Invitation | null>(null);
+  const [message, setMessage] = useState("");
+  const [failed, setFailed] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!supabase || disabled || busy) return;
+    setBusy(true);
+    setMessage("");
+    setFailed(false);
+    setInvite(null);
+    try {
+      const { data, error } = await supabase.rpc("create_workspace_invitations", {
+        p_workspace: target, p_invites: [{ email: email.trim().toLowerCase(), role }],
+      });
+      if (error) throw new Error(error.message);
+      const row = Array.isArray(data) ? data[0] : null;
+      if (!row?.token || !row.email) throw new Error("No invite was created.");
+      const url = new URL("/invite", window.location.origin);
+      url.hash = new URLSearchParams({ invitation: row.token }).toString();
+      setInvite({ email: row.email, code: row.token, link: url.href });
+    } catch (error) {
+      setFailed(true);
+      setMessage(error instanceof Error ? error.message : "Could not create the invitation.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <section className="panel space-y-4 p-5 sm:p-6">
+    <div>
+      <h3 className="flex items-center gap-2 font-semibold"><UserPlus className="size-4 text-[var(--brand)]" />Invite someone</h3>
+      <p className="mt-1 text-sm text-[#65736b]">Choose the exact workspace they should join. Invites are tied to the recipient’s email and expire after seven days.</p>
+    </div>
+    <form onSubmit={submit}>
+      <fieldset disabled={disabled || busy} className="grid gap-3 sm:grid-cols-2">
+        <label className="text-sm font-medium">Workspace<select className={fieldClass} required value={target} onChange={(event) => { setTarget(event.target.value); setInvite(null); }}>
+          <option value="">Choose a workspace</option>
+          {targets.map((item) => <option value={item.code} key={item.code}>{item.name} · {item.level}</option>)}
+        </select></label>
+        <label className="text-sm font-medium">Recipient email<input className={fieldClass} type="email" required maxLength={254} value={email} onChange={(event) => { setEmail(event.target.value); setInvite(null); }} /></label>
+        <label className="text-sm font-medium">Access<select className={fieldClass} value={role} onChange={(event) => { setRole(event.target.value); setInvite(null); }}>
+          <option value="viewer">Member (view only)</option>
+          <option value="admin">Admin</option>
+        </select></label>
+        <Button type="submit" disabled={disabled || busy} className="w-fit self-end">{busy ? "Creating…" : "Create invitation"}</Button>
+      </fieldset>
+    </form>
+    {invite && <div className="space-y-3 rounded-lg border border-[#dbe3dd] p-3">
+      <label className="block text-sm font-medium">Invitation code<input className={fieldClass} readOnly value={invite.code} onFocus={(event) => event.currentTarget.select()} /></label>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" onClick={async () => {
+          try { await navigator.clipboard.writeText(invite.link); setMessage("Invitation link copied."); }
+          catch { setMessage("Copy the code above or open the email draft."); }
+        }}><Copy className="size-4" />Copy link</Button>
+        <Button variant="outline" asChild><a href={`mailto:${encodeURIComponent(invite.email)}?subject=${encodeURIComponent("Your Scribe Log invitation")}&body=${encodeURIComponent(`Join your workspace: ${invite.link}\n\nInvitation code: ${invite.code}`)}`}><Mail className="size-4" />Open email draft</a></Button>
+      </div>
+    </div>}
+    {message && <p role={failed ? "alert" : "status"} className="text-sm">{message}</p>}
+  </section>;
+}

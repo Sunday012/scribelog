@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { ModuleRecord, RecordStatus } from "./workflows";
-import type { HierarchyLevel, WorkspaceIdentity } from "./data";
+import type { HierarchyLevel, WorkspaceIdentity, WorkspaceScope } from "./data";
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -32,18 +32,29 @@ export async function getAuthenticatedWorkspaces(): Promise<{ workspaces: Worksp
     .select("role, workspaces!inner(code, name, level, fac_code, parent_code)")
     .eq("user_id", authData.user.id);
   if (error) return { workspaces: [], error: new Error(error.message) };
+  const { data: tiers, error: tierError } = await supabase.rpc("my_workspace_tiers");
+  if (tierError && !["PGRST202", "42883"].includes(tierError.code)) {
+    return { workspaces: [], error: new Error(tierError.message) };
+  }
+  const tierByCode = new Map<string, { level_id: string | null; level_name: string; scope: WorkspaceScope }>(
+    (Array.isArray(tiers) ? tiers : []).map((row) => [row.workspace_code, row]),
+  );
   const workspaces = (data ?? []).flatMap((membership) => {
     type Unit = { code: string; name: string; level: string; fac_code: string; parent_code: string | null };
     const raw = membership.workspaces as unknown as Unit | Unit[] | null;
     const unit = Array.isArray(raw) ? raw[0] : raw;
     if (!unit) return [];
-    return [{ code: unit.code, name: unit.name, level: unit.level, authorizationCode: unit.fac_code, parentCode: unit.parent_code, role: membership.role, administrator: authData.user.user_metadata?.full_name ?? authData.user.email?.split("@")[0] ?? "Workspace member", email: authData.user.email ?? "" }];
+    const tier = tierByCode.get(unit.code);
+    return [{ code: unit.code, name: unit.name, level: tier?.level_name ?? unit.level, hierarchyLevelId: tier?.level_id, scope: tier?.scope, authorizationCode: unit.fac_code, parentCode: unit.parent_code, role: membership.role, administrator: authData.user.user_metadata?.full_name ?? authData.user.email?.split("@")[0] ?? "Workspace member", email: authData.user.email ?? "" }];
   });
   return { workspaces, error: null };
 }
 
 export async function loadWorkspaceHierarchy(workspaceCode: string) {
   if (!supabase) return null;
+  const shared = await supabase.rpc("workspace_structure", { p_workspace: workspaceCode });
+  if (!shared.error) return (shared.data as HierarchyLevel[] | null) ?? null;
+  if (!["PGRST202", "42883"].includes(shared.error.code)) throw new Error(shared.error.message);
   const { data, error } = await supabase.from("workspace_hierarchies").select("levels").eq("workspace_code", workspaceCode).maybeSingle();
   if (error) throw new Error(error.message);
   return (data?.levels as HierarchyLevel[] | undefined) ?? null;

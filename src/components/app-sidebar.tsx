@@ -15,7 +15,7 @@ export function AppSidebar({ open, onClose, activePage, onSelect }: { open: bool
   const { workspace, authSession, setWorkspace, signOut } = useAppStore();
   const { state: churchProfile } = useWorkspaceProfile();
   const logo = churchProfile.status === "ready" ? churchProfile.profile?.logoDataUrl : null;
-  const navigation = navigationFor(workspace.level);
+  const navigation = navigationFor(workspace);
   const levelLabel = workspaceLevelLabel(workspace.level);
   const accessibleWorkspaces = authSession?.workspaces ?? [];
   const logOut = async () => {

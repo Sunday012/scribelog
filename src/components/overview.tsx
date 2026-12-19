@@ -20,7 +20,7 @@ import {
   UserRoundPlus,
   UsersRound,
 } from "lucide-react";
-import { activities, events } from "@/lib/data";
+import { activities, events, navigationFor } from "@/lib/data";
 import { workspaceLevelLabel } from "@/lib/display-labels";
 import { Button } from "./ui/button";
 import { useAppStore } from "@/store/app-store";
@@ -61,30 +61,39 @@ const startActions = [
 function ChurchWorkspaceOverview({ onCreate }: { onCreate: () => void }) {
   const { workspace, authSession, setActivePage } = useAppStore();
   const preview = workspace.code.startsWith("preview-");
+  const scope = workspace.scope ?? "headquarters";
+  const allowedPages = new Set(navigationFor(workspace).flatMap((group) => group.items.map(({ label }) => label)));
+  const shortcuts = scope === "individual"
+    ? [{ title: "Documents", description: "Open files in your personal workspace.", icon: FileText },
+      { title: "Events", description: "Open your workspace calendar.", icon: CalendarDays }]
+    : scope === "oversight"
+      ? [{ title: "Reports & returns", description: "Open reporting for this unit.", icon: FileText }, ...startActions.slice(0, 3)]
+      : startActions;
+  const scopeLabels = { headquarters: "Main workspace", oversight: "Oversight workspace", congregation: "Local church workspace", individual: "Individual workspace" };
 
   return (
     <div className="space-y-6">
       <section className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="mb-2 text-sm font-semibold text-[var(--brand)]">{preview ? "Local preview" : todayLabel}</p>
+          <p className="mb-2 text-sm font-semibold text-[var(--brand)]">{preview ? "Local preview" : `${workspace.level} · ${scopeLabels[scope]}`}</p>
           <h2 className="font-display text-2xl font-semibold tracking-tight text-[#16271f]">Welcome, {authSession?.administrator ?? "Administrator"}.</h2>
         </div>
-        <Button variant="outline" onClick={onCreate}><Plus className="size-4" />Quick add</Button>
+        {scope !== "individual" && workspace.role !== "viewer" && <Button variant="outline" onClick={onCreate}><Plus className="size-4" />Quick add</Button>}
       </section>
 
       <ChurchSummary workspace={workspace} />
 
       <button
         type="button"
-        onClick={() => setActivePage("Organisation")}
+        onClick={() => setActivePage("Settings")}
         className="panel flex w-full items-center gap-3 p-5 text-left transition-colors hover:border-[var(--brand)]! focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)] sm:p-6"
       >
         <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]">
           <Building2 className="size-5" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block font-display text-lg font-semibold text-[#213229]">Manage church structure</span>
-          <span className="mt-1 block text-sm text-[#65736b]">Manage your main branch profile, branches, and custom levels.</span>
+          <span className="block font-display text-lg font-semibold text-[#213229]">Workspace settings</span>
+          <span className="mt-1 block text-sm text-[#65736b]">{scope === "individual" ? "View settings for this workspace." : "Manage units and invite people to the workspace they should serve."}</span>
         </span>
         <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-[var(--brand)]" />
       </button>
@@ -93,7 +102,7 @@ function ChurchWorkspaceOverview({ onCreate }: { onCreate: () => void }) {
         <section className="panel overflow-hidden">
           <PanelHeader title="Quick access" description="Open the tools you use most." />
           <ul className="divide-y divide-[#e9eeeb] px-5 pb-3 sm:px-6">
-            {startActions.map(({ title, description, icon: Icon }) => (
+            {shortcuts.filter(({ title }) => allowedPages.has(title)).map(({ title, description, icon: Icon }) => (
               <li key={title}>
                 <button type="button" onClick={() => setActivePage(title)} className="flex w-full items-center gap-3 rounded-lg px-2 py-3 text-left hover:bg-[var(--brand-soft)]">
                   <Icon className="size-4 shrink-0 text-[var(--brand)]" aria-hidden />
@@ -111,7 +120,7 @@ function ChurchWorkspaceOverview({ onCreate }: { onCreate: () => void }) {
 
 export function Overview({ onCreate }: { onCreate: () => void }) {
   const { workspace, authSession, setActivePage } = useAppStore();
-  if (workspace.code.startsWith("preview-") || workspace.code.startsWith("church-")) {
+  if (workspace.scope || workspace.code.startsWith("preview-") || workspace.code.startsWith("church-")) {
     return <ChurchWorkspaceOverview key={workspace.code} onCreate={onCreate} />;
   }
   const overview = overviewFor(workspace.level);

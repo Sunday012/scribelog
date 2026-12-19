@@ -161,7 +161,7 @@ export function ModulePage({ page, staffWorkflow }: { page: string; staffWorkflo
   const initialAddWorkflow = addWorkflows.some((workflow) => workflow.id === activeWorkflow)
     ? activeWorkflow : addWorkflows[0]?.id ?? "";
   const canCreate = organisationReady && canAddModuleRecord;
-  const canEdit = !isSupabaseConfigured || ["owner", "admin"].includes(workspace.role);
+  const canEdit = isRootWorkspace(workspace) && (!isSupabaseConfigured || ["owner", "admin"].includes(workspace.role));
 
   const selected = workflows.find((workflow) => workflow.id === activeWorkflow) ?? workflows[0];
   const directory = staff ? staffRoster(pageRecords) : [];
@@ -443,6 +443,15 @@ function StructureDesigner({ levels, workspace, canEdit, unitRecords }: {
       <span className="sr-only" role="status">{!open ? message : ""}</span>
       <SheetContent title="Structure designer" closeDisabled={saving}>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
+          {canEdit && levels.length === 2 && levels[0].id === "headquarters" && levels[1].id === "branch" && !draft && (
+            <Button type="button" variant="outline" disabled={saving} onClick={() => {
+              const names = ["National", "Directorate", "Field", "Province", "Area", "District", "Assembly"];
+              setDraft(names.map((name, index) => ({
+                id: index === 0 ? levels[0].id : index === names.length - 1 ? levels[1].id : crypto.randomUUID(),
+                name, description: "",
+              })));
+            }}>Use example church tiers</Button>
+          )}
           <ol className="space-y-2">
             {editable.map((level, index) => (
               <li key={level.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-[#dfe6e1] p-2">

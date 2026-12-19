@@ -13,6 +13,7 @@ export const Route = createFileRoute("/invite")({
 function AcceptInvitation() {
   const signIn = useAppStore((state) => state.signIn);
   const [token, setToken] = useState<string | null>(null);
+  const [typedCode, setTypedCode] = useState("");
   const [signup, setSignup] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -82,9 +83,20 @@ function AcceptInvitation() {
       <div className="space-y-2 border-b border-white/10 p-5 sm:p-8">
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Join your church workspace</h1>
         <p className="text-sm leading-6 text-[#acbcb2]">
-          {token ? "Use the email address your invitation was created for." : "Open the original invitation link to continue."}
+          {token ? "Use the email address your invitation was created for." : "Enter the invitation code shared by your church."}
         </p>
       </div>
+      {!token && <form className="space-y-4 p-5 sm:p-8" onSubmit={(event) => {
+        event.preventDefault();
+        const value = typedCode.trim().toLowerCase();
+        if (!/^[0-9a-f]{64}$/.test(value)) { setError("Enter the complete invitation code."); return; }
+        setError("");
+        setToken(value);
+      }}>
+        <AccessField label="Invitation code" required autoComplete="off" maxLength={64} value={typedCode} onChange={(event) => setTypedCode(event.target.value)} />
+        {error && <p role="alert" className="text-sm text-[#ffe3da]">{error}</p>}
+        <button type="submit" className={accessActionClass}>Continue</button>
+      </form>}
       {!!token && !supabase && <p role="alert" className="p-5 text-sm text-[#ffe3da] sm:p-8">Invitations are unavailable in this preview.</p>}
       {!!token && supabase && <form className="space-y-4 p-5 sm:p-8" onSubmit={submit}>
         {signup && <AccessField label="Your name" autoComplete="name" required maxLength={100} value={name} onChange={(event) => setName(event.target.value)} />}
