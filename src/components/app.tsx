@@ -120,12 +120,7 @@ export function App({ requiredLevel, staffRoute = false, staffWorkflow }: {
       <div className="min-h-screen lg:pl-[264px]">
         <header className="sticky top-0 z-30 flex h-[72px] items-center border-b border-[#e3e7e3] bg-white/90 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
           <Button variant="ghost" size="icon" className="mr-2 lg:hidden" onClick={() => setSidebarOpen(true)} aria-label="Open menu"><Menu className="size-5" /></Button>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 text-xs font-medium text-[#849089]">
-              <span>{workspaceLevelLabel(workspace.level)} workspace</span><span className="text-[#c4cbc7]">/</span><span className="truncate text-[#59665f]">{activePage}</span>
-            </div>
-            <h1 id="workspace-page-title" tabIndex={-1} className="mt-0.5 truncate font-display text-lg font-semibold tracking-[-0.02em] text-[#17251e]">{activePage}</h1>
-          </div>
+          <h1 className="min-w-0 flex-1 truncate pr-2 font-display text-lg font-semibold tracking-[-0.02em] text-[#17251e]">{workspaceLevelLabel(workspace.level)} workspace</h1>
 
           <button onClick={() => setSearchOpen(true)} className="mr-2 hidden h-10 w-[250px] items-center gap-2 rounded-xl border border-[#dfe4e0] bg-[#f8faf8] px-3 text-sm text-[#8a958f] transition hover:border-[#bac6bf] hover:bg-white xl:flex">
             <Search className="size-4" /><span className="flex-1 text-left">Search anything...</span><span className="flex items-center gap-0.5 rounded-md border border-[#dfe4e0] bg-white px-1.5 py-0.5 text-[10px] font-semibold"><Command className="size-2.5" />K</span>

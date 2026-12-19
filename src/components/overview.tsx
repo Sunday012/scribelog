@@ -10,23 +10,20 @@ import {
   CircleDollarSign,
   Clock3,
   FileText,
-  Landmark,
   MoreHorizontal,
   MoveRight,
-  NotebookPen,
   Plus,
-  ReceiptText,
-  ScrollText,
   UserRoundPlus,
   UsersRound,
 } from "lucide-react";
-import { activities, events, navigationFor } from "@/lib/data";
+import { activities, events } from "@/lib/data";
 import { workspaceLevelLabel } from "@/lib/display-labels";
 import { Button } from "./ui/button";
 import { useAppStore } from "@/store/app-store";
 import { cn } from "@/lib/utils";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import { ChurchSummary } from "./workspace-church-profile";
+import { OverviewCards } from "./overview-cards";
 
 const dateFormatter = new Intl.DateTimeFormat("en-NG", {
   weekday: "long",
@@ -35,13 +32,6 @@ const dateFormatter = new Intl.DateTimeFormat("en-NG", {
   timeZone: "Africa/Lagos",
 });
 const todayLabel = dateFormatter.format(new Date());
-const quickLogs = [
-  { label: "Income", detail: "Record money received", icon: Landmark, page: "Finance" },
-  { label: "Expense", detail: "Log a payment", icon: ReceiptText, page: "Finance" },
-  { label: "Journal", detail: "Write a ministry note", icon: NotebookPen, page: "Record book" },
-  { label: "Register", detail: "Open the people register", icon: ScrollText, page: "People" },
-];
-
 const overviewByLevel: Record<string, { metrics: [string, string, string, string][]; structure: [string, string, string][] }> = {
   Headquarters: { metrics: [["Total people", "4,284", "8.2%", "Across the church"], ["Connected units", "12", "3 new", "Under the main branch"], ["Attendance rate", "78.4%", "2.1%", "Overall average"], ["Monthly returns", "₦8.42m", "5.4%", "91% submitted"]], structure: [["Branches", "12", "All active"], ["Ministers & staff", "84", "2 pending review"], ["Units on structure", "50", "Configured by you"]] },
   Branch: { metrics: [["Branch members", "214", "5.8%", "In this branch"], ["Departments", "8", "1 new", "All active"], ["Sunday attendance", "186", "4.3%", "Latest service"], ["Local account", "₦248k", "7.1%", "This month"]], structure: [["Departments", "8", "All active"], ["Workers", "36", "2 on leave"], ["Families", "72", "4 new this year"]] },
@@ -51,24 +41,10 @@ function overviewFor(level: string) {
   return overviewByLevel[level] ?? { metrics: [["Total people", "—", "—", `Across this ${level.toLowerCase()}`], ["Connected units", "—", "—", "Using your structure"], ["Attendance rate", "—", "—", "No data yet"], ["Returns", "—", "—", "No submissions yet"]], structure: [["Child units", "0", "Set up in Organisation"], ["Workers", "0", "Add staff records"], ["Records", "0", "Start with a module"]] };
 }
 
-const startActions = [
-  { title: "People", description: "Build your membership register.", icon: UsersRound },
-  { title: "Attendance", description: "Open service and meeting registers.", icon: CalendarDays },
-  { title: "Finance", description: "Open your account books and returns.", icon: Banknote },
-  { title: "Documents", description: "Organise files and media.", icon: FileText },
-];
-
 function ChurchWorkspaceOverview({ onCreate }: { onCreate: () => void }) {
   const { workspace, authSession, setActivePage } = useAppStore();
   const preview = workspace.code.startsWith("preview-");
   const scope = workspace.scope ?? "headquarters";
-  const allowedPages = new Set(navigationFor(workspace).flatMap((group) => group.items.map(({ label }) => label)));
-  const shortcuts = scope === "individual"
-    ? [{ title: "Documents", description: "Open files in your personal workspace.", icon: FileText },
-      { title: "Events", description: "Open your workspace calendar.", icon: CalendarDays }]
-    : scope === "oversight"
-      ? [{ title: "Reports & returns", description: "Open reporting for this unit.", icon: FileText }, ...startActions.slice(0, 3)]
-      : startActions;
   const scopeLabels = { headquarters: "Main workspace", oversight: "Oversight workspace", congregation: "Local church workspace", individual: "Individual workspace" };
 
   return (
@@ -98,22 +74,7 @@ function ChurchWorkspaceOverview({ onCreate }: { onCreate: () => void }) {
         <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-[var(--brand)]" />
       </button>
 
-      <div>
-        <section className="panel overflow-hidden">
-          <PanelHeader title="Quick access" description="Open the tools you use most." />
-          <ul className="divide-y divide-[#e9eeeb] px-5 pb-3 sm:px-6">
-            {shortcuts.filter(({ title }) => allowedPages.has(title)).map(({ title, description, icon: Icon }) => (
-              <li key={title}>
-                <button type="button" onClick={() => setActivePage(title)} className="flex w-full items-center gap-3 rounded-lg px-2 py-3 text-left hover:bg-[var(--brand-soft)]">
-                  <Icon className="size-4 shrink-0 text-[var(--brand)]" aria-hidden />
-                  <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{title}</span><span className="block text-xs text-[#65736b]">{description}</span></span>
-                  <ChevronRight className="size-4 shrink-0 text-[#65736b]" aria-hidden />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      </div>
+      <OverviewCards onCreate={onCreate} />
     </div>
   );
 }
@@ -136,12 +97,7 @@ export function Overview({ onCreate }: { onCreate: () => void }) {
       {overview.metrics.map(([title, value, change, note], index) => <Metric key={title} title={title} value={value} change={change} trend={index === 3 ? "down" : "up"} note={note} icon={[UsersRound, Building2, CheckCircle2, Banknote][index]} tone={["green", "amber", "blue", "purple"][index]} />)}
     </section>
 
-    <section className="panel overflow-hidden">
-      <PanelHeader title="Quick logs" description="Common records from the dashboard sketch" />
-      <div className="grid grid-cols-2 gap-2 px-4 pb-4 sm:grid-cols-4 sm:px-6 sm:pb-6">
-        {quickLogs.map(({ label, detail, icon: Icon, page }) => <button key={label} onClick={() => setActivePage(page)} className="group rounded-2xl border border-[#e5e9e6] bg-[#fafbfa] p-3 text-left transition hover:-translate-y-0.5 hover:border-[var(--brand)]/30 hover:bg-[var(--brand-soft)] sm:p-4"><span className="grid size-9 place-items-center rounded-xl bg-white text-[var(--brand)] shadow-sm"><Icon className="size-[17px]" /></span><span className="mt-3 block text-sm font-bold text-[#26352d]">{label}</span><span className="mt-0.5 block text-[10px] leading-4 text-[#869189]">{detail}</span></button>)}
-      </div>
-    </section>
+    <OverviewCards key={workspace.code} onCreate={onCreate} />
 
     <section className="grid gap-5 xl:grid-cols-[1.55fr_1fr]">
       <div className="panel overflow-hidden">

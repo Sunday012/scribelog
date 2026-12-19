@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Building2, Copy, Mail, Network, Plus, UserPlus } from "lucide-react";
-import { defaultHierarchyLevels, isRootWorkspace, type HierarchyLevel } from "@/lib/data";
+import { defaultHierarchyLevels, isRootWorkspace, type HierarchyLevel, type WorkspaceIdentity } from "@/lib/data";
+import { workspaceLevelLabel } from "@/lib/display-labels";
 import { getAuthenticatedWorkspaces, supabase } from "@/lib/supabase";
 import { useAppStore } from "@/store/app-store";
 import { Button } from "./ui/button";
@@ -36,12 +37,12 @@ export function WorkspaceSettings() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5">
+    <div className="space-y-6">
       <div>
         <h2 className="font-display text-2xl font-semibold text-[#17271f]">Workspace settings</h2>
         <p className="mt-1 text-sm text-[#65736b]">Manage the units and invitations for {workspace.name}.</p>
       </div>
-      {(preview || loadError) && <p role="status" className="rounded-xl border border-[#dfe6e1] bg-white p-4 text-sm text-[#52635a]">{loadError || "Creating unit workspaces and sending invites requires a connected Supabase project."}</p>}
+      {(preview || loadError) && <p role="status" className="rounded-xl border border-[#dfe6e1] bg-white p-4 text-sm text-[#52635a]">{loadError || "You’re in a preview workspace. Sign in to a connected church workspace to create units and invitation codes."}</p>}
       {workspace.scope !== "individual" && <section className="panel space-y-4 p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -59,7 +60,7 @@ export function WorkspaceSettings() {
         </ul>}
         {canCreate && childLevels.length > 0 && !preview && <CreateUnitForm levels={childLevels} parentCode={workspace.code} />}
       </section>}
-      {targets.length > 0 && workspace.scope !== "individual" && <InviteForm key={workspace.code} targets={targets} disabled={preview} />}
+      {(preview || targets.length > 0) && workspace.scope !== "individual" && <InviteForm key={workspace.code} targets={preview ? [workspace] : targets} tiers={[workspace.level, ...childLevels.map(({ name }) => name)]} preview={preview} />}
     </div>
   );
 }
@@ -96,7 +97,7 @@ function CreateUnitForm({ levels, parentCode }: { levels: HierarchyLevel[]; pare
     }
   }
 
-  return <form onSubmit={submit} className="grid gap-3 border-t border-[#e7ece8] pt-4 sm:grid-cols-2">
+  return <form onSubmit={submit} className="grid gap-4 border-t border-[#e7ece8] pt-4 sm:grid-cols-2 lg:gap-x-6">
     <label className="text-sm font-medium">Unit name<input className={fieldClass} required minLength={2} maxLength={100} value={name} onChange={(event) => setName(event.target.value)} /></label>
     <label className="text-sm font-medium">Tier<select className={fieldClass} required value={level} onChange={(event) => setLevel(event.target.value)}>
       <option value="">Choose a tier</option>
@@ -107,7 +108,8 @@ function CreateUnitForm({ levels, parentCode }: { levels: HierarchyLevel[]; pare
   </form>;
 }
 
-function InviteForm({ targets, disabled }: { targets: Array<{ code: string; name: string; level: string }>; disabled: boolean }) {
+function InviteForm({ targets, tiers, preview }: { targets: WorkspaceIdentity[]; tiers: string[]; preview: boolean }) {
+  const [tier, setTier] = useState("");
   const [target, setTarget] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("viewer");
@@ -115,17 +117,20 @@ function InviteForm({ targets, disabled }: { targets: Array<{ code: string; name
   const [invite, setInvite] = useState<Invitation | null>(null);
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
+  const tierOptions = [...new Set([...tiers, ...targets.map(({ level }) => level)].map(workspaceLevelLabel))];
+  const matchingTargets = targets.filter(({ level }) => workspaceLevelLabel(level) === tier);
+  const selectedTarget = matchingTargets.find(({ code }) => code === target);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!supabase || disabled || busy) return;
+    if (!supabase || preview || busy || !selectedTarget) return;
     setBusy(true);
     setMessage("");
     setFailed(false);
     setInvite(null);
     try {
       const { data, error } = await supabase.rpc("create_workspace_invitations", {
-        p_workspace: target, p_invites: [{ email: email.trim().toLowerCase(), role }],
+        p_workspace: selectedTarget.code, p_invites: [{ email: email.trim().toLowerCase(), role }],
       });
       if (error) throw new Error(error.message);
       const row = Array.isArray(data) ? data[0] : null;
@@ -144,20 +149,28 @@ function InviteForm({ targets, disabled }: { targets: Array<{ code: string; name
   return <section className="panel space-y-4 p-5 sm:p-6">
     <div>
       <h3 className="flex items-center gap-2 font-semibold"><UserPlus className="size-4 text-[var(--brand)]" />Invite someone</h3>
-      <p className="mt-1 text-sm text-[#65736b]">Choose the exact workspace they should join. Invites are tied to the recipient’s email and expire after seven days.</p>
+      <p className="mt-1 text-sm text-[#65736b]">Choose a tier, then the workspace they should join. Invites are tied to the recipient’s email and expire after seven days.</p>
     </div>
     <form onSubmit={submit}>
-      <fieldset disabled={disabled || busy} className="grid gap-3 sm:grid-cols-2">
-        <label className="text-sm font-medium">Workspace<select className={fieldClass} required value={target} onChange={(event) => { setTarget(event.target.value); setInvite(null); }}>
-          <option value="">Choose a workspace</option>
-          {targets.map((item) => <option value={item.code} key={item.code}>{item.name} · {item.level}</option>)}
-        </select></label>
+      <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2 lg:gap-x-6">
+        <div className="text-sm font-medium"><label htmlFor="invitation-tier">Tier</label><select id="invitation-tier" className={fieldClass} required value={tier} onChange={(event) => { setTier(event.target.value); setTarget(""); setInvite(null); setMessage(""); }}>
+          <option value="">Choose a tier</option>
+          {tierOptions.map((item) => <option key={item}>{item}</option>)}
+        </select></div>
+        <div className="text-sm font-medium"><label htmlFor="invitation-workspace">Workspace</label><select id="invitation-workspace" className={fieldClass} required value={selectedTarget?.code ?? ""} onChange={(event) => { setTarget(event.target.value); setInvite(null); setMessage(""); }}>
+          <option value="">{!tier ? "Choose a tier first" : matchingTargets.length ? "Choose a workspace" : "No workspaces available"}</option>
+          {matchingTargets.map((item) => <option value={item.code} key={item.code}>{item.name}</option>)}
+        </select></div>
+        {tier && matchingTargets.length === 0 && <p role="status" className="text-sm text-[#65736b] sm:col-span-2">{preview ? "This tier has no units in your preview workspace." : "There are no workspaces you can invite to at this tier. Create a unit workspace first."}</p>}
         <label className="text-sm font-medium">Recipient email<input className={fieldClass} type="email" required maxLength={254} value={email} onChange={(event) => { setEmail(event.target.value); setInvite(null); }} /></label>
-        <label className="text-sm font-medium">Access<select className={fieldClass} value={role} onChange={(event) => { setRole(event.target.value); setInvite(null); }}>
+        <div className="text-sm font-medium"><label htmlFor="invitation-access">Access</label><select id="invitation-access" className={fieldClass} value={role} onChange={(event) => { setRole(event.target.value); setInvite(null); }}>
           <option value="viewer">Member (view only)</option>
           <option value="admin">Admin</option>
-        </select></label>
-        <Button type="submit" disabled={disabled || busy} className="w-fit self-end">{busy ? "Creating…" : "Create invitation"}</Button>
+        </select></div>
+        <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+          <Button type="submit" disabled={preview || busy || !selectedTarget} className="w-fit">{busy ? "Creating…" : "Create invitation"}</Button>
+          {preview && <p className="text-sm text-[#65736b]">Invitation codes are available in connected workspaces.</p>}
+        </div>
       </fieldset>
     </form>
     {invite && <div className="space-y-3 rounded-lg border border-[#dbe3dd] p-3">
