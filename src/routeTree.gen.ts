@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as InviteRouteImport } from './routes/invite'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as ReturningRouteImport } from './routes/returning'
 import { Route as WorkspaceInvitationsRouteImport } from './routes/workspace-invitations'
 import { Route as StaffIndexRouteImport } from './routes/staff.index'
@@ -37,6 +38,11 @@ const InviteRoute = InviteRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PricingRoute = PricingRouteImport.update({
+  id: '/pricing',
+  path: '/pricing',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ReturningRoute = ReturningRouteImport.update({
@@ -70,6 +76,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof DashboardRoute
   '/invite': typeof InviteRoute
   '/login': typeof LoginRoute
+  '/pricing': typeof PricingRoute
   '/returning': typeof ReturningRoute
   '/workspace-invitations': typeof WorkspaceInvitationsRoute
   '/staff/$workflow': typeof StaffWorkflowRoute
@@ -81,6 +88,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof DashboardRoute
   '/invite': typeof InviteRoute
   '/login': typeof LoginRoute
+  '/pricing': typeof PricingRoute
   '/returning': typeof ReturningRoute
   '/workspace-invitations': typeof WorkspaceInvitationsRoute
   '/staff/$workflow': typeof StaffWorkflowRoute
@@ -93,6 +101,7 @@ export interface FileRoutesById {
   '/dashboard': typeof DashboardRoute
   '/invite': typeof InviteRoute
   '/login': typeof LoginRoute
+  '/pricing': typeof PricingRoute
   '/returning': typeof ReturningRoute
   '/workspace-invitations': typeof WorkspaceInvitationsRoute
   '/staff/$workflow': typeof StaffWorkflowRoute
@@ -106,6 +115,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/invite'
     | '/login'
+    | '/pricing'
     | '/returning'
     | '/workspace-invitations'
     | '/staff/$workflow'
@@ -117,6 +127,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/invite'
     | '/login'
+    | '/pricing'
     | '/returning'
     | '/workspace-invitations'
     | '/staff/$workflow'
@@ -128,6 +139,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/invite'
     | '/login'
+    | '/pricing'
     | '/returning'
     | '/workspace-invitations'
     | '/staff/$workflow'
@@ -140,6 +152,7 @@ export interface RootRouteChildren {
   DashboardRoute: typeof DashboardRoute
   InviteRoute: typeof InviteRoute
   LoginRoute: typeof LoginRoute
+  PricingRoute: typeof PricingRoute
   ReturningRoute: typeof ReturningRoute
   WorkspaceInvitationsRoute: typeof WorkspaceInvitationsRoute
   StaffWorkflowRoute: typeof StaffWorkflowRoute
@@ -175,6 +188,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pricing': {
+      id: '/pricing'
+      path: '/pricing'
+      fullPath: '/pricing'
+      preLoaderRoute: typeof PricingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/returning': {
@@ -220,6 +240,7 @@ const rootRouteChildren: RootRouteChildren = {
   DashboardRoute: DashboardRoute,
   InviteRoute: InviteRoute,
   LoginRoute: LoginRoute,
+  PricingRoute: PricingRoute,
   ReturningRoute: ReturningRoute,
   WorkspaceInvitationsRoute: WorkspaceInvitationsRoute,
   StaffWorkflowRoute: StaffWorkflowRoute,

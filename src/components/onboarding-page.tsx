@@ -159,6 +159,13 @@ export function OnboardingPage() {
         </div>
         <form onSubmit={submit} className="space-y-5 p-5 sm:p-8">
           {step === 0 && <>
+            <div className="rounded-xl border border-[#3b5546] bg-[#1a3027] px-4 py-3">
+              <p className="text-sm font-semibold text-[#eef3ed]">Setting up a new church?</p>
+              <p className="mt-1 text-sm leading-5 text-[#acbcb2]">This form is for people who already have an activation code. Online checkout isn’t open yet.</p>
+              <a href="/pricing" className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#947d48] bg-[#e1bb72]/10 px-3.5 text-sm font-semibold text-[#f3d58e] hover:bg-[#e1bb72]/20 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e1bb72]">
+                View pricing <ArrowRight aria-hidden="true" className="size-3.5" />
+              </a>
+            </div>
             <AccessField label="Activation code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="Enter the code you received" required maxLength={120} autoComplete="off" spellCheck={false} />
             <AccessField label="Purchase email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" maxLength={254} />
           </>}
