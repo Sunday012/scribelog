@@ -89,48 +89,13 @@ function useModuleRecords(enabled: boolean, workspaceCode: string, module: "Asse
   return remote;
 }
 
-function AssetWorkflowRail({ children }: { children: React.ReactNode }) {
-  const rail = useRef<HTMLDivElement>(null);
-  const [edges, setEdges] = useState({ start: false, end: false });
-  useEffect(() => {
-    const node = rail.current;
-    if (!node) return;
-    const update = () => {
-      const next = { start: node.scrollLeft > 2, end: node.scrollLeft + node.clientWidth < node.scrollWidth - 2 };
-      setEdges((current) => current.start === next.start && current.end === next.end ? current : next);
-    };
-    const observer = new ResizeObserver(update);
-    observer.observe(node);
-    const track = node.firstElementChild;
-    if (track) observer.observe(track);
-    node.addEventListener("scroll", update, { passive: true });
-    update();
-    return () => {
-      node.removeEventListener("scroll", update);
-      observer.disconnect();
-    };
-  }, []);
-
-  const maskImage = edges.start || edges.end
-    ? `linear-gradient(to right, ${edges.start ? "transparent, #000 32px" : "#000"}, ${edges.end ? "#000 calc(100% - 32px), transparent" : "#000"})`
-    : undefined;
-
-  return (
-    <div ref={rail} role="region" aria-label="Assets workflows" tabIndex={0}
-      className="overflow-x-auto scroll-px-8 rounded-2xl pb-2 scrollbar-none [&::-webkit-scrollbar]:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]"
-      style={{ maskImage }}>
-      <div className="flex w-max min-w-full flex-nowrap gap-2 px-0.5 pb-1 pt-0.5">{children}</div>
-    </div>
-  );
-}
-
 export function ModulePage({ page, staffWorkflow }: { page: string; staffWorkflow?: string }) {
   const copy = pageCopy[page] ?? pageCopy.People;
   const { workspace, authSession, moduleRecords, auditEntries, hierarchyLevels: savedHierarchyLevels, addModuleRecord, updateRecordStatus, updateStaffAppointment } = useAppStore();
   const setActivePage = useAppStore((state) => state.setActivePage);
   const hierarchyLevels = useMemo(() => savedHierarchyLevels.map(hierarchyLevelForDisplay), [savedHierarchyLevels]);
   const workflows = useMemo(() => workflowsFor(page, workspace), [page, workspace]);
-  const [activeWorkflow, setActiveWorkflow] = useState(staffWorkflow ?? (page === "Organisation" ? "units" : workflows[0]?.id ?? "all"));
+  const [activeWorkflow, setActiveWorkflow] = useState(staffWorkflow ?? "");
   const [query, setQuery] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [appointmentPerson, setAppointmentPerson] = useState<ModuleRecord | null>(null);
@@ -232,13 +197,6 @@ export function ModulePage({ page, staffWorkflow }: { page: string; staffWorkflo
     URL.revokeObjectURL(url);
   };
 
-  const workflowCards = visibleWorkflows.map((workflow) => {
-        const active = workflow.id === activeWorkflow;
-        const count = workflow.id === "units" ? unitRecords.length : pageRecords.filter((record) => record.workflow === workflow.id).length;
-        if (organisation) return <button type="button" key={workflow.id} aria-pressed={active} onClick={() => setActiveWorkflow(workflow.id)} className={cn("flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition", active ? "bg-[var(--brand-soft)] text-[var(--brand)]" : "text-[#52635a] hover:bg-[#f3f6f4]")}>{workflow.label}<span className="rounded-full bg-white px-1.5 text-xs tabular-nums">{count}</span></button>;
-        return <button key={workflow.id} onClick={() => setActiveWorkflow(workflow.id)} className={cn("rounded-2xl border p-4 text-left transition", assets && "w-[clamp(13rem,23vw,23rem)] grow shrink-0 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[var(--brand)]", active ? "border-[var(--brand)] bg-[var(--brand)] text-white shadow-lg" : "border-[#dfe5e1] bg-white hover:-translate-y-0.5 hover:border-[var(--brand)]/35 hover:shadow-sm")}><span className="flex items-start justify-between gap-4"><span className={cn("grid size-9 place-items-center rounded-xl", active ? "bg-white/15" : "bg-[var(--brand-soft)] text-[var(--brand)]")}><FileText className="size-[17px]" /></span><span className={cn("rounded-full px-2 py-1 text-[9px] font-bold", active ? "bg-white/12 text-white/70" : "bg-[#f0f3f0] text-[#78847d]")}>{count}</span></span><strong className="mt-4 block text-sm">{workflow.label}</strong><span className={cn("mt-1 block text-[11px] leading-4", active ? "text-white/60" : "text-[#849088]")}>{workflow.description}</span></button>;
-      });
-
   if (staff && !staffWorkflow) {
     return <StaffCategories level={workspace.level} workflows={workflows} peopleCount={directory.length}
       loading={cloudRecords && !savedRecords} unavailable={Boolean(savedRecords?.error)} />;
@@ -265,15 +223,48 @@ export function ModulePage({ page, staffWorkflow }: { page: string; staffWorkflo
 
   if (page === "Activity audit") return <AuditPage query={query} setQuery={setQuery} entries={auditEntries} workspace={workspace} generatedBy={authSession?.administrator ?? "Workspace administrator"} />;
 
-  const createAction = !staffAppointments && (!staff || canCreate) && <Button disabled={!canCreate} onClick={() => {
-    if (organisation && activeWorkflow !== "hq") setActiveWorkflow("units");
-    setCreateOpen(true);
-  }}><Plus className="size-4" />{staffCategory ? staffActions[staffCategory.id] ?? "Add record" : activeWorkflow === "hq" ? "Add main branch profile" : copy.action}</Button>;
+  const detail = staffCategory ?? workflows.find(({ id }) => id === activeWorkflow);
+  if (!staff && !detail && visibleWorkflows.length) {
+    return <div className="space-y-6">
+      <section>
+        <p className="mb-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.13em] text-[var(--brand)]">
+          <span aria-hidden className="h-px w-5 bg-[var(--brand)]" />{workspaceLevelLabel(workspace.level)} workspace
+        </p>
+        <h2 className="font-display text-2xl font-semibold tracking-[-0.035em] text-[#17271f] sm:text-[28px]">{copy.title}</h2>
+        <p className="mt-1.5 text-sm text-[#65736b]">{copy.description}</p>
+      </section>
+      <section aria-label={`${page} categories`} className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        {visibleWorkflows.map(({ id, label, description }) => {
+          const count = id === "units" ? unitRecords.length : pageRecords.filter((record) => record.workflow === id).length;
+          const loaded = (!cloudRecords || (savedRecords && !savedRecords.error)) && organisationReady;
+          return <button key={id} type="button" onClick={() => { setQuery(""); setActiveWorkflow(id); }}
+            className="panel flex min-h-32 flex-col gap-3 p-4 text-left transition-colors hover:border-[var(--brand)]! focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]">
+            <span className="flex items-start justify-between gap-2">
+              <span aria-hidden className="grid size-9 place-items-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]"><FileText className="size-[17px]" /></span>
+              {loaded && <span aria-hidden className="rounded-full bg-[#eff3ef] px-2 py-0.5 text-xs font-semibold text-[#52635a]">{count}</span>}
+            </span>
+            <span className="flex w-full items-end justify-between gap-2">
+              <span><span className="block text-sm font-semibold text-[#24352c]">{label}</span><span className="mt-1 block text-xs leading-4 text-[#65736b]">{description}</span></span>
+              <ChevronRight aria-hidden className="mb-0.5 size-4 shrink-0 text-[var(--brand)]" />
+            </span>
+          </button>;
+        })}
+      </section>
+      {savedRecords?.error && <p role="status" className="text-sm text-[#65736b]">Couldn’t load saved records.</p>}
+    </div>;
+  }
+
+  const createAction = !staffAppointments && (!staff || canCreate) && <Button disabled={!canCreate} onClick={() => setCreateOpen(true)}>
+    <Plus className="size-4" />{staffCategory ? staffActions[staffCategory.id] ?? "Add record" : activeWorkflow === "hq" ? "Add main branch profile" : activeWorkflow === "units" ? "Add church unit" : page === "People" && activeWorkflow !== "members" ? "Add record" : copy.action}
+  </Button>;
 
   return <div className="space-y-6">
     {staffCategory && backToStaff}
+    {!staff && detail && <button type="button" className={staffBackClass} onClick={() => { setQuery(""); setCreateOpen(false); setActiveWorkflow(""); }}>
+      <ArrowLeft aria-hidden className="size-4" />Back to {copy.title}
+    </button>}
     <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-      <div><div className="mb-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.13em] text-[var(--brand)]"><span className="h-px w-5 bg-[var(--brand)]" />{workspaceLevelLabel(workspace.level)} workspace</div><h2 className="font-display text-2xl font-semibold tracking-[-0.035em] text-[#17271f] sm:text-[28px]">{staffCategory?.label ?? copy.title}</h2><p className="mt-1.5 max-w-2xl text-sm text-[#758179]">{staffCategory?.description ?? copy.description}</p></div>
+      <div><div className="mb-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.13em] text-[var(--brand)]"><span className="h-px w-5 bg-[var(--brand)]" />{workspaceLevelLabel(workspace.level)} workspace</div><h2 className="font-display text-2xl font-semibold tracking-[-0.035em] text-[#17271f] sm:text-[28px]">{detail?.label ?? copy.title}</h2><p className="mt-1.5 max-w-2xl text-sm text-[#758179]">{detail?.description ?? copy.description}</p></div>
       {staffCategory?.id === "staff" ? (
         <div className="flex flex-wrap items-center gap-2">
           <Button asChild variant="outline">
@@ -286,23 +277,17 @@ export function ModulePage({ page, staffWorkflow }: { page: string; staffWorkflo
       ) : createAction}
     </section>
 
-    {organisation && <div className="space-y-2">
-      {organisationReady
+    {organisation && ["hq", "units", "branch"].includes(activeWorkflow) && <div className="space-y-2">
+      {activeWorkflow === "units" && (organisationReady
         ? <StructureDesigner levels={hierarchyLevels} workspace={workspace} canEdit={canEdit} unitRecords={unitRecords} />
-        : <p role="status">{remote?.error ?? "Loading church structure…"}</p>}
-      <GeneralInformation key={workspace.code} workspace={workspace} />
+        : <p role="status">{remote?.error ?? "Loading church structure…"}</p>)}
+      {activeWorkflow !== "units" && <GeneralInformation key={workspace.code} workspace={workspace} />}
       <button type="button" onClick={() => setActivePage("Assets")} className="panel flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:border-[var(--brand)]! focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)] sm:px-5">
         <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--brand-soft)] text-[var(--brand)]"><Boxes aria-hidden className="size-4" /></span>
         <span className="min-w-0 flex-1 text-sm font-semibold text-[#24352c]">Manage assets</span>
         <ChevronRight aria-hidden className="size-5 shrink-0 text-[var(--brand)]" />
       </button>
     </div>}
-
-    {!staff && (assets ? <AssetWorkflowRail>{workflowCards}</AssetWorkflowRail> : (
-      <section aria-label={`${page} workflows`} className={organisation ? "flex flex-wrap gap-1 rounded-xl border border-[#e1e7e1] bg-white p-1.5" : "grid gap-2 sm:grid-cols-2 xl:grid-cols-4"}>
-        {workflowCards}
-      </section>
-    ))}
 
     {cloudRecords && (!savedRecords || savedRecords.error) && (
       <p role="status" className="text-sm text-[#65736b]">{savedRecords?.error
@@ -340,7 +325,7 @@ export function ModulePage({ page, staffWorkflow }: { page: string; staffWorkflo
       appointments={appointments.filter((record) => appointmentPersonId(record) === appointmentPerson.id)}
       canEdit={canCreate} busy={cloudRecords && !savedRecords} onSave={saveAppointment} onClose={closePerson}
     />}
-    {createOpen && canCreate && <RecordDialog key={initialAddWorkflow} open={createOpen} onOpenChange={setCreateOpen} page={page} workspace={workspace.name} workspaceCode={workspace.code} workflows={addWorkflows} initialWorkflow={initialAddWorkflow} hierarchyLevels={hierarchyLevels} unitRecords={unitRecords} onSave={async (record, assetDraft) => {
+    {createOpen && canCreate && <RecordDialog key={initialAddWorkflow} open={createOpen} onOpenChange={setCreateOpen} page={page} workspace={workspace.name} workspaceCode={workspace.code} workflows={staff || !detail ? addWorkflows : addWorkflows.filter(({ id }) => id === detail.id)} initialWorkflow={initialAddWorkflow} hierarchyLevels={hierarchyLevels} unitRecords={unitRecords} onSave={async (record, assetDraft) => {
       const created = await addModuleRecord(record, assetDraft);
       if (assets) {
         setActiveWorkflow(created.workflow);
