@@ -1,22 +1,14 @@
 import { useEffect, useState } from "react";
 import { workspaceLevelLabel } from "@/lib/display-labels";
+import { invitationApi, type InvitationRecord, type InvitationHistoryResult } from "@/lib/invitation-api";
 import { supabase } from "@/lib/supabase";
 import type { WorkspaceIdentity } from "@/lib/data";
 import { Button } from "./ui/button";
 
-type InvitationRecord = {
-  id: string;
-  email: string | null;
-  role: "viewer" | "admin";
-  created_at: string;
-  expires_at: string;
-  status: "Active" | "Used" | "Expired" | "Revoked" | "Inactive";
-};
-
 const pageSize = 20;
 const dateFormat = new Intl.DateTimeFormat("en-NG", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Lagos" });
 
-export function InvitationHistory({ targets, initialWorkspace }: { targets: WorkspaceIdentity[]; initialWorkspace: string }) {
+export function InvitationHistory({ targets, initialWorkspace, connected = false }: { targets: WorkspaceIdentity[]; initialWorkspace: string; connected?: boolean }) {
   const [workspace, setWorkspace] = useState(initialWorkspace || targets[0]?.code || "");
   const selected = targets.find(({ code }) => code === workspace)?.code ?? targets[0]?.code;
   return <section className="panel space-y-4 p-5 sm:p-6">
@@ -29,37 +21,52 @@ export function InvitationHistory({ targets, initialWorkspace }: { targets: Work
         </select>
       </div>
     </div>
-    {selected && <InvitationList key={selected} workspace={selected} />}
+    {selected && <InvitationList key={selected} workspace={selected} connected={connected} />}
   </section>;
 }
 
-function InvitationList({ workspace }: { workspace: string }) {
+function InvitationList({ workspace, connected }: { workspace: string; connected: boolean }) {
   const [page, setPage] = useState(0);
   const [refresh, setRefresh] = useState(0);
-  const [result, setResult] = useState<{ records: InvitationRecord[]; request: string }>();
+  const [result, setResult] = useState<{ records: InvitationRecord[]; hasMore: boolean; request: string }>();
   const [error, setError] = useState("");
   const [revoking, setRevoking] = useState("");
   const request = `${page}:${refresh}`;
 
   useEffect(() => {
-    if (!supabase) return;
     let current = true;
     setError("");
-    void supabase.rpc("list_workspace_invitation_history", { p_workspace: workspace, p_offset: page * pageSize }).then(({ data, error: failure }) => {
-      if (!current) return;
-      if (failure) setError(failure.message);
-      else setResult({ records: data ?? [], request });
+    async function load() {
+      const offset = page * pageSize;
+      if (connected) {
+        return invitationApi<InvitationHistoryResult>(`/api/workspaces/${encodeURIComponent(workspace)}/invitations?offset=${offset}`);
+      }
+      if (!supabase) return { invitations: [], hasMore: false };
+      const { data, error } = await supabase.rpc("list_workspace_invitation_history", { p_workspace: workspace, p_offset: offset });
+      if (error) throw new Error(error.message);
+      const invitations: InvitationRecord[] = data ?? [];
+      return { invitations: invitations.slice(0, pageSize), hasMore: invitations.length > pageSize };
+    }
+    void load().then(({ invitations, hasMore }) => {
+      if (current) setResult({ records: invitations, hasMore, request });
+    }).catch((failure) => {
+      if (current) setError(failure instanceof Error ? failure.message : "Could not load invitations.");
     });
     return () => { current = false; };
-  }, [workspace, page, request]);
+  }, [workspace, page, request, connected]);
 
   async function revoke(id: string) {
-    if (!supabase || revoking) return;
+    if (revoking) return;
     setError("");
     setRevoking(id);
     try {
-      const { error: failure } = await supabase.rpc("revoke_workspace_invitation", { p_workspace: workspace, p_id: id });
-      if (failure) throw new Error(failure.message);
+      if (connected) {
+        await invitationApi(`/api/workspaces/${encodeURIComponent(workspace)}/invitations/${encodeURIComponent(id)}`, { method: "DELETE" });
+      } else {
+        if (!supabase) throw new Error("The workspace is not connected.");
+        const { error: failure } = await supabase.rpc("revoke_workspace_invitation", { p_workspace: workspace, p_id: id });
+        if (failure) throw new Error(failure.message);
+      }
       setRefresh((value) => value + 1);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Could not revoke the invitation.");
@@ -69,6 +76,7 @@ function InvitationList({ workspace }: { workspace: string }) {
   }
 
   const records = result?.request === request ? result.records : undefined;
+  const hasMore = result?.request === request && result.hasMore;
   return <>
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
     {!error && !records && <p role="status" className="text-sm text-[#65736b]">Loading invitation history…</p>}
@@ -87,9 +95,9 @@ function InvitationList({ workspace }: { workspace: string }) {
         </div>
       </li>)}
     </ul>}
-    {(page > 0 || (records?.length ?? 0) > pageSize) && <div className="flex gap-2">
+    {(page > 0 || hasMore) && <div className="flex gap-2">
       <Button variant="outline" disabled={page === 0} onClick={() => setPage((value) => value - 1)}>Previous</Button>
-      <Button variant="outline" disabled={(records?.length ?? 0) <= pageSize} onClick={() => setPage((value) => value + 1)}>Next</Button>
+      <Button variant="outline" disabled={!hasMore} onClick={() => setPage((value) => value + 1)}>Next</Button>
     </div>}
   </>;
 }

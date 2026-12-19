@@ -1,4 +1,22 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": "tanstack-start"
+  "framework": "tanstack-start",
+  "rewrites": [
+    {
+      "source": "/api/auth/:path*",
+      "destination": "https://fe1zf5f1cp6x079vqsq7wd49.fra.prisma.build/api/auth/:path*"
+    },
+    {
+      "source": "/api/workspaces",
+      "destination": "https://fe1zf5f1cp6x079vqsq7wd49.fra.prisma.build/api/workspaces"
+    },
+    {
+      "source": "/api/workspaces/:path*",
+      "destination": "https://fe1zf5f1cp6x079vqsq7wd49.fra.prisma.build/api/workspaces/:path*"
+    },
+    {
+      "source": "/api/invitations/redeem",
+      "destination": "https://fe1zf5f1cp6x079vqsq7wd49.fra.prisma.build/api/invitations/redeem"
+    }
+  ]
 }

@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { AccessField, accessActionClass } from "./access-layout";
+import { invitationApi } from "@/lib/invitation-api";
 import { supabase } from "@/lib/supabase";
 
-export function PhoneSignIn({ createAccount = false, onVerified }: {
+export function PhoneSignIn({ createAccount = false, connected = false, onVerified }: {
   createAccount?: boolean;
+  connected?: boolean;
   onVerified: () => Promise<void>;
 }) {
   const [phone, setPhone] = useState("");
@@ -15,24 +17,32 @@ export function PhoneSignIn({ createAccount = false, onVerified }: {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!supabase || busy) return;
+    if ((!connected && !supabase) || busy) return;
     setBusy(true);
     setError("");
     try {
       if (sentTo) {
-        const { error: failure } = await supabase.auth.verifyOtp({ phone: sentTo, token: smsCode.trim(), type: "sms" });
-        if (failure) throw failure;
+        if (connected) {
+          await invitationApi("/api/auth/phone-number/verify", { method: "POST", body: { phoneNumber: sentTo, code: smsCode.trim() } });
+        } else {
+          const { error: failure } = await supabase!.auth.verifyOtp({ phone: sentTo, token: smsCode.trim(), type: "sms" });
+          if (failure) throw failure;
+        }
         await onVerified();
         return;
       }
       const number = phone.trim().replace(/[ ()-]/g, "");
       if (!/^\+[1-9]\d{7,14}$/.test(number)) throw new Error("Enter your phone number with its country code, for example +234.");
       if (createAccount && !name.trim()) throw new Error("Enter your name.");
-      const { error: failure } = await supabase.auth.signInWithOtp({
-        phone: number,
-        options: { shouldCreateUser: createAccount, data: createAccount ? { full_name: name.trim() } : undefined },
-      });
-      if (failure) throw failure;
+      if (connected) {
+        await invitationApi("/api/auth/phone-number/send-otp", { method: "POST", body: { phoneNumber: number } });
+      } else {
+        const { error: failure } = await supabase!.auth.signInWithOtp({
+          phone: number,
+          options: { shouldCreateUser: createAccount, data: createAccount ? { full_name: name.trim() } : undefined },
+        });
+        if (failure) throw failure;
+      }
       setSentTo(number);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Phone sign-in is unavailable. Try again.");

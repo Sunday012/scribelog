@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Building2, Copy, Mail, Network, Plus, UserPlus } from "lucide-react";
 import { defaultHierarchyLevels, isRootWorkspace, type HierarchyLevel, type WorkspaceIdentity } from "@/lib/data";
 import { workspaceLevelLabel } from "@/lib/display-labels";
+import { invitationApi } from "@/lib/invitation-api";
 import { getAuthenticatedWorkspaces, supabase } from "@/lib/supabase";
 import { useAppStore } from "@/store/app-store";
 import { InvitationHistory } from "./invitation-history";
@@ -43,6 +44,7 @@ export function WorkspaceSettings() {
       <div>
         <h2 className="font-display text-2xl font-semibold text-[#17271f]">Workspace settings</h2>
         <p className="mt-1 text-sm text-[#65736b]">Manage the units and invitations for {workspace.name}.</p>
+        <a href="/workspace-invitations" className="mt-2 inline-block text-sm font-semibold text-[var(--brand)] underline">Open connected workspace invitations</a>
       </div>
       {(preview || loadError) && <p role="status" className="rounded-xl border border-[#dfe6e1] bg-white p-4 text-sm text-[#52635a]">{loadError || "You’re in a preview workspace. Sign in to a connected church workspace to create units and invitation codes."}</p>}
       {workspace.scope !== "individual" && <section className="panel space-y-4 p-5 sm:p-6">
@@ -111,7 +113,7 @@ function CreateUnitForm({ levels, parentCode }: { levels: HierarchyLevel[]; pare
   </form>;
 }
 
-function InviteForm({ targets, tiers, preview, onCreated }: { targets: WorkspaceIdentity[]; tiers: string[]; preview: boolean; onCreated: (workspace: string) => void }) {
+export function InviteForm({ targets, tiers, preview, onCreated, connected = false }: { targets: WorkspaceIdentity[]; tiers: string[]; preview: boolean; onCreated: (workspace: string) => void; connected?: boolean }) {
   const [method, setMethod] = useState("email");
   const codeOnly = method === "code";
   const [tier, setTier] = useState("");
@@ -128,24 +130,33 @@ function InviteForm({ targets, tiers, preview, onCreated }: { targets: Workspace
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!supabase || preview || busy || !selectedTarget) return;
+    if (preview || busy || !selectedTarget) return;
     setBusy(true);
     setMessage("");
     setFailed(false);
     setInvite(null);
     try {
-      const { data, error } = codeOnly
-        ? await supabase.rpc("create_workspace_invitation_code", { p_workspace: selectedTarget.code })
-        : await supabase.rpc("create_workspace_invitations", {
-          p_workspace: selectedTarget.code, p_invites: [{ email: email.trim().toLowerCase(), role }],
+      const recipient = codeOnly ? null : email.trim().toLowerCase();
+      let code: unknown;
+      if (connected) {
+        const result = await invitationApi<{ code: string }>(`/api/workspaces/${encodeURIComponent(selectedTarget.code)}/invitations`, {
+          method: "POST", body: { email: recipient, role: codeOnly ? "viewer" : role },
         });
-      if (error) throw new Error(error.message);
-      const row = Array.isArray(data) ? data[0] : null;
-      const code = codeOnly ? data : row?.token;
+        code = result.code;
+      } else {
+        if (!supabase) throw new Error("The workspace is not connected.");
+        const { data, error } = codeOnly
+          ? await supabase.rpc("create_workspace_invitation_code", { p_workspace: selectedTarget.code })
+          : await supabase.rpc("create_workspace_invitations", {
+            p_workspace: selectedTarget.code, p_invites: [{ email: recipient, role }],
+          });
+        if (error) throw new Error(error.message);
+        code = codeOnly ? data : Array.isArray(data) ? data[0]?.token : null;
+      }
       if (typeof code !== "string" || !code) throw new Error("No invite was created.");
-      const url = new URL("/invite", window.location.origin);
+      const url = new URL(connected ? "/workspace-invitations" : "/invite", window.location.origin);
       url.hash = new URLSearchParams({ invitation: code }).toString();
-      setInvite({ email: codeOnly ? null : row.email, code, link: url.href, workspace: selectedTarget.name });
+      setInvite({ email: recipient, code, link: url.href, workspace: selectedTarget.name });
       onCreated(selectedTarget.code);
     } catch (error) {
       setFailed(true);

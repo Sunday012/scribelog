@@ -14,6 +14,7 @@ import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as InviteRouteImport } from './routes/invite'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ReturningRouteImport } from './routes/returning'
+import { Route as WorkspaceInvitationsRouteImport } from './routes/workspace-invitations'
 import { Route as StaffIndexRouteImport } from './routes/staff.index'
 import { Route as StaffWorkflowRouteImport } from './routes/staff.$workflow'
 import { Route as WorkspaceLevelRouteImport } from './routes/workspace.$level'
@@ -43,6 +44,11 @@ const ReturningRoute = ReturningRouteImport.update({
   path: '/returning',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WorkspaceInvitationsRoute = WorkspaceInvitationsRouteImport.update({
+  id: '/workspace-invitations',
+  path: '/workspace-invitations',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StaffIndexRoute = StaffIndexRouteImport.update({
   id: '/staff/',
   path: '/staff/',
@@ -65,6 +71,7 @@ export interface FileRoutesByFullPath {
   '/invite': typeof InviteRoute
   '/login': typeof LoginRoute
   '/returning': typeof ReturningRoute
+  '/workspace-invitations': typeof WorkspaceInvitationsRoute
   '/staff/$workflow': typeof StaffWorkflowRoute
   '/workspace/$level': typeof WorkspaceLevelRoute
   '/staff/': typeof StaffIndexRoute
@@ -75,6 +82,7 @@ export interface FileRoutesByTo {
   '/invite': typeof InviteRoute
   '/login': typeof LoginRoute
   '/returning': typeof ReturningRoute
+  '/workspace-invitations': typeof WorkspaceInvitationsRoute
   '/staff/$workflow': typeof StaffWorkflowRoute
   '/workspace/$level': typeof WorkspaceLevelRoute
   '/staff': typeof StaffIndexRoute
@@ -86,6 +94,7 @@ export interface FileRoutesById {
   '/invite': typeof InviteRoute
   '/login': typeof LoginRoute
   '/returning': typeof ReturningRoute
+  '/workspace-invitations': typeof WorkspaceInvitationsRoute
   '/staff/$workflow': typeof StaffWorkflowRoute
   '/workspace/$level': typeof WorkspaceLevelRoute
   '/staff/': typeof StaffIndexRoute
@@ -98,6 +107,7 @@ export interface FileRouteTypes {
     | '/invite'
     | '/login'
     | '/returning'
+    | '/workspace-invitations'
     | '/staff/$workflow'
     | '/workspace/$level'
     | '/staff/'
@@ -108,6 +118,7 @@ export interface FileRouteTypes {
     | '/invite'
     | '/login'
     | '/returning'
+    | '/workspace-invitations'
     | '/staff/$workflow'
     | '/workspace/$level'
     | '/staff'
@@ -118,6 +129,7 @@ export interface FileRouteTypes {
     | '/invite'
     | '/login'
     | '/returning'
+    | '/workspace-invitations'
     | '/staff/$workflow'
     | '/workspace/$level'
     | '/staff/'
@@ -129,6 +141,7 @@ export interface RootRouteChildren {
   InviteRoute: typeof InviteRoute
   LoginRoute: typeof LoginRoute
   ReturningRoute: typeof ReturningRoute
+  WorkspaceInvitationsRoute: typeof WorkspaceInvitationsRoute
   StaffWorkflowRoute: typeof StaffWorkflowRoute
   WorkspaceLevelRoute: typeof WorkspaceLevelRoute
   StaffIndexRoute: typeof StaffIndexRoute
@@ -171,6 +184,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReturningRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/workspace-invitations': {
+      id: '/workspace-invitations'
+      path: '/workspace-invitations'
+      fullPath: '/workspace-invitations'
+      preLoaderRoute: typeof WorkspaceInvitationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/staff/': {
       id: '/staff/'
       path: '/staff'
@@ -201,6 +221,7 @@ const rootRouteChildren: RootRouteChildren = {
   InviteRoute: InviteRoute,
   LoginRoute: LoginRoute,
   ReturningRoute: ReturningRoute,
+  WorkspaceInvitationsRoute: WorkspaceInvitationsRoute,
   StaffWorkflowRoute: StaffWorkflowRoute,
   WorkspaceLevelRoute: WorkspaceLevelRoute,
   StaffIndexRoute: StaffIndexRoute,

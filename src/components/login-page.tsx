@@ -98,6 +98,7 @@ export function LoginPage() {
             {submitting ? "Signing in…" : "Sign in"} <ArrowRight className="size-4" />
           </button>
           <div className="flex flex-wrap gap-4">
+            <a href="/workspace-invitations" className="text-sm text-[#e1bb72] underline underline-offset-4">Connected workspace invitations</a>
             <a href="/invite" className="text-sm text-[#e1bb72] underline underline-offset-4">I have an invitation code</a>
             {!isSupabaseConfigured && <button type="button" onClick={openDemo} className="text-sm text-[#e1bb72] underline underline-offset-4">Open demo dashboard</button>}
           </div>
