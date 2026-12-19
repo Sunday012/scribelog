@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { AccessField, AccessLayout, accessActionClass, accessPanelClass } from "@/components/access-layout";
 import { InvitationHistory } from "@/components/invitation-history";
+import { SandboxActivation } from "@/components/sandbox-activation";
 import { PhoneSignIn } from "@/components/phone-sign-in";
 import { Button } from "@/components/ui/button";
 import { InviteForm } from "@/components/workspace-settings";
@@ -91,6 +92,12 @@ function WorkspaceInvitations() {
           <p className="mt-1 text-sm text-[#65736b]">Signed in as {session.user.name}</p></div>
         <Button variant="outline" onClick={() => void signOut()}>Sign out</Button>
       </div>
+      <SandboxActivation onActivated={async (id) => {
+        const workspaces = await invitationWorkspaces(session.user);
+        const activated = workspaces.find((workspace) => workspace.code === id);
+        if (!activated) throw new Error("Could not load the test workspace. Try verifying again.");
+        setSession({ user: session.user, workspaces });
+      }} />
       <section className="panel space-y-3 p-5 sm:p-6">
         <h2 className="font-semibold">Join a workspace</h2>
         <form className="flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={redeem}>
