@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 import { ScribeMark } from "./brand-mark";
 import { cn } from "@/lib/utils";
+import { supabase } from "@/lib/supabase";
+import { useAppStore } from "@/store/app-store";
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#26705a]";
 const sectionWidth = "mx-auto max-w-6xl px-5 sm:px-8";
@@ -77,13 +79,16 @@ function Reveal({ children, delay = 0, className }: { children: ReactNode; delay
 
 /* ------------------------------------------------------------------- page */
 
+type WorkspaceDestination = "/workspace-invitations" | "/dashboard" | null;
+
 export function LandingPage() {
+  const destination = useWorkspaceDestination();
   return (
     <div className="min-h-screen bg-[#f7f8f4] text-[#102a21]">
-      <FloatingNav />
+      <FloatingNav destination={destination} />
       <main>
-        <ZoomHero />
-        <FeatureSections />
+        <ZoomHero destination={destination} />
+        <FeatureSections destination={destination} />
       </main>
       <footer className="bg-[#081510] text-white/70">
         <div className={`${sectionWidth} flex flex-wrap items-center justify-between gap-6 py-10 text-sm`}>
@@ -96,6 +101,7 @@ export function LandingPage() {
           </div>
           <div className="flex flex-wrap items-center gap-6">
             <span>© 2026 Scribe Log</span>
+            <Link to="/pricing" className={`rounded-sm underline underline-offset-4 hover:text-white ${focusRing}`}>Pricing</Link>
             <Link to="/returning" className={`rounded-sm underline underline-offset-4 hover:text-white ${focusRing}`}>Existing workspace</Link>
           </div>
         </div>
@@ -106,7 +112,51 @@ export function LandingPage() {
 
 /* --------------------------------------------- floating nav (Granola-style) */
 
-function FloatingNav() {
+function useWorkspaceDestination() {
+  const [destination, setDestination] = useState<WorkspaceDestination>(null);
+  useEffect(() => {
+    let current: AbortController | null = null;
+    const refresh = async () => {
+      current?.abort();
+      const request = new AbortController();
+      current = request;
+      try {
+        // A connected workspace uses the Better Auth session on this origin.
+        const response = await fetch("/api/auth/get-session", {
+          credentials: "same-origin", cache: "no-store",
+          signal: AbortSignal.any([request.signal, AbortSignal.timeout(5000)]),
+        });
+        const session = response.ok ? await response.json() : null;
+        if (!request.signal.aborted && typeof session?.user?.id === "string" && session.user.id) {
+          setDestination("/workspace-invitations");
+          return;
+        }
+      } catch { /* Guests still get the public navigation if auth is unavailable. */ }
+
+      if (request.signal.aborted) return;
+      const stored = useAppStore.getState().authSession;
+      if (supabase && stored && !stored.userId.startsWith("demo-") && !stored.userId.startsWith("preview-")) {
+        try {
+          const { data, error } = await supabase.auth.getUser();
+          if (!request.signal.aborted && !error && data.user?.id === stored.userId) {
+            setDestination("/dashboard");
+            return;
+          }
+        } catch { /* Don’t trust a stale browser session. */ }
+      }
+      if (!request.signal.aborted) setDestination(null);
+    };
+    void refresh();
+    window.addEventListener("pageshow", refresh);
+    return () => {
+      current?.abort();
+      window.removeEventListener("pageshow", refresh);
+    };
+  }, []);
+  return destination;
+}
+
+function FloatingNav({ destination }: { destination: WorkspaceDestination }) {
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -133,20 +183,23 @@ function FloatingNav() {
           <a href="#system" className={`rounded-sm transition hover:text-[#102a21] ${focusRing}`}>The system</a>
           <a href="#records" className={`rounded-sm transition hover:text-[#102a21] ${focusRing}`}>Records</a>
           <a href="#structure" className={`rounded-sm transition hover:text-[#102a21] ${focusRing}`}>Structure</a>
+          <Link to="/pricing" className={`rounded-sm transition hover:text-[#102a21] ${focusRing}`}>Pricing</Link>
         </nav>
-        <div className="flex items-center gap-2">
-          <Link to="/login" className={`hidden rounded-full border border-[#cad8ce] bg-white/60 px-4 py-2 text-sm font-medium transition hover:bg-white sm:inline-flex ${focusRing}`}>
+        <div className="flex shrink-0 items-center gap-2">
+          <Link to="/pricing" className={`hidden rounded-sm px-1 py-2 text-sm font-medium text-[#2d4539] min-[380px]:inline-flex md:hidden ${focusRing}`}>Pricing</Link>
+          {!destination && <Link to="/returning" className={`hidden rounded-full border border-[#cad8ce] bg-white/60 px-4 py-2 text-sm font-medium transition hover:bg-white sm:inline-flex ${focusRing}`}>
             Sign in
-          </Link>
+          </Link>}
           <Link
-            to="/login"
+            to={destination ?? "/login"}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition-colors duration-500",
-              scrolled ? "bg-[#26705a] text-white hover:bg-[#1d5a48]" : "bg-[#e9ede6] text-[#102a21] hover:bg-[#dde5dc]",
+              "inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold transition-colors duration-500 sm:px-4",
+              destination || scrolled ? "bg-[#26705a] text-white hover:bg-[#1d5a48]" : "bg-[#e9ede6] text-[#102a21] hover:bg-[#dde5dc]",
               focusRing,
             )}
           >
-            Get started
+            {destination ? "Open workspace" : "Get started"}
+            {destination && <ArrowRight aria-hidden="true" className="hidden size-4 sm:block" />}
           </Link>
         </div>
       </div>
@@ -156,7 +209,7 @@ function FloatingNav() {
 
 /* ------------------------------------------ framed dashboard reveal */
 
-function ZoomHero() {
+function ZoomHero({ destination }: { destination: WorkspaceDestination }) {
   const reduced = useReducedMotion(true);
   const sectionRef = useRef<HTMLElement>(null);
   const copyRef = useRef<HTMLDivElement>(null);
@@ -242,8 +295,8 @@ function ZoomHero() {
         People, finance and records in one faithful workspace — from your main branch to every local unit.
       </p>
       <div className="hero-in mt-9 flex flex-wrap items-center justify-center gap-3 [animation-delay:240ms]">
-        <Link to="/login" className={`inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full bg-[#102a21] px-6 text-base font-medium text-white transition hover:bg-[#26705a] ${focusRing}`}>
-          Activate your church
+        <Link to={destination ?? "/login"} className={`inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full bg-[#102a21] px-6 text-base font-medium text-white transition hover:bg-[#26705a] ${focusRing}`}>
+          {destination ? "Open workspace" : "Activate your church"}
         </Link>
         <a href="#system" className={`inline-flex min-h-[52px] items-center justify-center rounded-full border border-[#dfe6df] bg-white px-6 text-base font-medium transition hover:bg-[#eef3ee] ${focusRing}`}>
           Explore the system
@@ -456,7 +509,7 @@ function RecordDemo({ active, reduced }: { active: boolean; reduced: boolean }) 
 
 /* -------------------------------------------------------------- sections */
 
-function FeatureSections() {
+function FeatureSections({ destination }: { destination: WorkspaceDestination }) {
   const reduced = useReducedMotion();
   const [demoRef, demoInView] = useInView<HTMLDivElement>({ threshold: 0.35 });
 
@@ -563,8 +616,8 @@ function FeatureSections() {
                 <p className="mt-4 max-w-lg text-[15px] leading-7 text-[#52685d]">Install Scribe Log on mobile, tablet or desktop. Continue the work from the office or a local church.</p>
               </div>
               <div>
-                <Link to="/login" className={`group inline-flex min-h-12 items-center gap-4 rounded-full bg-[#10251c] py-2 pl-5 pr-2 text-sm font-semibold text-white hover:bg-[#26705a] ${focusRing}`}>
-                  Open your workspace
+                <Link to={destination ?? "/login"} className={`group inline-flex min-h-12 items-center gap-4 rounded-full bg-[#10251c] py-2 pl-5 pr-2 text-sm font-semibold text-white hover:bg-[#26705a] ${focusRing}`}>
+                  {destination ? "Open workspace" : "Get started"}
                   <span className="grid size-8 place-items-center rounded-full bg-[#d6ad58] text-[#10251c] transition group-hover:translate-x-0.5"><ArrowRight aria-hidden className="size-4" /></span>
                 </Link>
               </div>
