@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { AccessField, AccessLayout, accessActionClass, accessPanelClass } from "@/components/access-layout";
+import { PhoneSignIn } from "@/components/phone-sign-in";
 import { AccessTransition, enterDashboard, workspaceFirstName } from "@/components/access-transition";
 import { getAuthenticatedWorkspaces, signInWithSupabase, supabase } from "@/lib/supabase";
 import { useAppStore } from "@/store/app-store";
@@ -14,6 +15,7 @@ function AcceptInvitation() {
   const signIn = useAppStore((state) => state.signIn);
   const [token, setToken] = useState<string | null>(null);
   const [typedCode, setTypedCode] = useState("");
+  const [usePhone, setUsePhone] = useState(false);
   const [signup, setSignup] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -54,7 +56,7 @@ function AcceptInvitation() {
         if (result.error) throw result.error;
       }
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error("Sign in with the email address that received the invitation.");
+      if (!user) throw new Error("Sign in with a verified email address or phone number.");
       const { data: workspaceCode, error: failure } = await supabase.rpc("accept_workspace_invitation", { p_token: token });
       if (failure) throw new Error(failure.message);
       const memberships = await getAuthenticatedWorkspaces();
@@ -83,7 +85,7 @@ function AcceptInvitation() {
       <div className="space-y-2 border-b border-white/10 p-5 sm:p-8">
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Join your church workspace</h1>
         <p className="text-sm leading-6 text-[#acbcb2]">
-          {token ? "Use the email address your invitation was created for." : "Enter the invitation code shared by your church."}
+          {token ? "Sign in to accept the invitation. If it was issued without an email, you can use your phone number." : "Enter the invitation code shared by your church."}
         </p>
       </div>
       {!token && <form className="space-y-4 p-5 sm:p-8" onSubmit={(event) => {
@@ -98,7 +100,8 @@ function AcceptInvitation() {
         <button type="submit" className={accessActionClass}>Continue</button>
       </form>}
       {!!token && !supabase && <p role="alert" className="p-5 text-sm text-[#ffe3da] sm:p-8">Invitations are unavailable in this preview.</p>}
-      {!!token && supabase && <form className="space-y-4 p-5 sm:p-8" onSubmit={submit}>
+      {!!token && supabase && usePhone && <PhoneSignIn createAccount onVerified={() => join(true)} />}
+      {!!token && supabase && !usePhone && <form className="space-y-4 p-5 sm:p-8" onSubmit={submit}>
         {signup && <AccessField label="Your name" autoComplete="name" required maxLength={100} value={name} onChange={(event) => setName(event.target.value)} />}
         <AccessField label="Email address" type="email" autoComplete="username" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} />
         <AccessField label="Password" type="password" autoComplete={signup ? "new-password" : "current-password"}
@@ -112,6 +115,12 @@ function AcceptInvitation() {
           {signup ? "I already have an account" : "Create an account instead"}
         </button>
       </form>}
+      {!!token && supabase && <div className="px-5 pb-5 sm:px-8 sm:pb-8">
+        {usePhone && error && <p role="alert" className="mb-3 text-sm text-[#ffe3da]">{error}</p>}
+        <button type="button" className="text-sm text-[#e1bb72] hover:underline" onClick={() => { setUsePhone(!usePhone); setError(""); }}>
+          {usePhone ? "Use email instead" : "Use a phone number instead"}
+        </button>
+      </div>}
     </section>
   </AccessLayout>;
 }

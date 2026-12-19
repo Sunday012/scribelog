@@ -1,13 +1,15 @@
 import { useState, type FormEvent } from "react";
 import { ArrowRight, LockKeyhole } from "lucide-react";
 import { AccessField, AccessLayout, accessActionClass, accessPanelClass } from "./access-layout";
-import { getAuthenticatedWorkspaces, isSupabaseConfigured, sendPasswordRecovery, signInWithSupabase } from "@/lib/supabase";
+import { getAuthenticatedWorkspaces, isSupabaseConfigured, sendPasswordRecovery, signInWithSupabase, supabase } from "@/lib/supabase";
 import { parseWorkspaceLevel, workspaces } from "@/lib/data";
 import { AccessTransition, enterDashboard, workspaceFirstName } from "./access-transition";
+import { PhoneSignIn } from "./phone-sign-in";
 import { useAppStore } from "@/store/app-store";
 
 export function LoginPage() {
   const signInToStore = useAppStore((state) => state.signIn);
+  const [usePhone, setUsePhone] = useState(false);
   const [welcomeName, setWelcomeName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -34,22 +36,26 @@ export function LoginPage() {
       const result = await signInWithSupabase(email.trim(), password);
       if (!result.configured) throw new Error("Account sign-in is unavailable in this preview. You can open the demo workspace below.");
       if (result.error) throw result.error;
-      const memberships = await getAuthenticatedWorkspaces();
-      if (memberships.error) throw memberships.error;
-      const workspace = memberships.workspaces[0];
-      if (!workspace || !result.data?.user) throw new Error("No workspace was found for this account.");
-      signInToStore({
-        userId: result.data.user.id, email: result.data.user.email ?? email,
-        administrator: workspace.administrator, role: workspace.role, workspaces: memberships.workspaces,
-      }, workspace);
-      setWelcomeName(workspaceFirstName(workspace.administrator));
-      enterDashboard();
+      await openWorkspace(result.data?.user);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Could not sign you in. Please try again.");
     } finally {
       setSubmitting(false);
     }
   };
+
+  async function openWorkspace(user: { id: string; email?: string } | null | undefined) {
+    const memberships = await getAuthenticatedWorkspaces();
+    if (memberships.error) throw memberships.error;
+    const workspace = memberships.workspaces[0];
+    if (!workspace || !user) throw new Error("No workspace was found for this account.");
+    signInToStore({
+      userId: user.id, email: user.email ?? "",
+      administrator: workspace.administrator, role: workspace.role, workspaces: memberships.workspaces,
+    }, workspace);
+    setWelcomeName(workspaceFirstName(workspace.administrator));
+    enterDashboard();
+  }
 
   const recoverPassword = async () => {
     setError("");
@@ -76,9 +82,13 @@ export function LoginPage() {
         <div className="border-b border-white/10 p-5 sm:p-8">
           <LockKeyhole className="mb-4 size-6 text-[#e1bb72]" />
           <h1 className="text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">Welcome back</h1>
-          <p className="mt-2 text-sm leading-6 text-[#acbcb2]">Sign in with the email and password for your church account.</p>
+          <p className="mt-2 text-sm leading-6 text-[#acbcb2]">Sign in to your church account.</p>
         </div>
-        <form onSubmit={signIn} className="space-y-5 p-5 sm:p-8">
+        {usePhone && <PhoneSignIn onVerified={async () => {
+          const result = await supabase?.auth.getUser();
+          await openWorkspace(result?.data.user);
+        }} />}
+        {!usePhone && <form onSubmit={signIn} className="space-y-5 p-5 sm:p-8">
           <AccessField label="Email address" type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required />
           <AccessField label="Password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
           {isSupabaseConfigured && <button type="button" onClick={recoverPassword} className="text-sm text-[#e1bb72] hover:underline">Forgot password?</button>}
@@ -91,7 +101,10 @@ export function LoginPage() {
             <a href="/invite" className="text-sm text-[#e1bb72] underline underline-offset-4">I have an invitation code</a>
             {!isSupabaseConfigured && <button type="button" onClick={openDemo} className="text-sm text-[#e1bb72] underline underline-offset-4">Open demo dashboard</button>}
           </div>
-        </form>
+        </form>}
+        {isSupabaseConfigured && <button type="button" className="mx-5 mb-5 text-sm text-[#e1bb72] hover:underline sm:mx-8 sm:mb-8" onClick={() => { setUsePhone(!usePhone); setError(""); }}>
+          {usePhone ? "Sign in with email" : "Sign in with phone"}
+        </button>}
       </section>
     </AccessLayout>
   );

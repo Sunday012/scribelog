@@ -4,15 +4,17 @@ import { defaultHierarchyLevels, isRootWorkspace, type HierarchyLevel, type Work
 import { workspaceLevelLabel } from "@/lib/display-labels";
 import { getAuthenticatedWorkspaces, supabase } from "@/lib/supabase";
 import { useAppStore } from "@/store/app-store";
+import { InvitationHistory } from "./invitation-history";
 import { Button } from "./ui/button";
 
-type Invitation = { email: string; code: string; link: string };
+type Invitation = { email: string | null; code: string; link: string; workspace: string };
 const fieldClass = "mt-1 block h-11 w-full rounded-lg border border-[#dbe3dd] bg-white px-3 text-sm focus-visible:outline-[var(--brand)]";
 
 export function WorkspaceSettings() {
   const { authSession, workspace, hierarchyLevels, setActivePage } = useAppStore();
   const preview = !supabase || workspace.code.startsWith("preview-");
   const [levels, setLevels] = useState<HierarchyLevel[] | null>(preview ? hierarchyLevels : null);
+  const [history, setHistory] = useState({ workspace: "", version: 0 });
   const [loadError, setLoadError] = useState("");
   const canCreate = ["owner", "admin"].includes(workspace.role) && workspace.scope !== "individual";
   const children = (authSession?.workspaces ?? []).filter((item) => item.parentCode === workspace.code);
@@ -60,7 +62,8 @@ export function WorkspaceSettings() {
         </ul>}
         {canCreate && childLevels.length > 0 && !preview && <CreateUnitForm levels={childLevels} parentCode={workspace.code} />}
       </section>}
-      {(preview || targets.length > 0) && workspace.scope !== "individual" && <InviteForm key={workspace.code} targets={preview ? [workspace] : targets} tiers={[workspace.level, ...childLevels.map(({ name }) => name)]} preview={preview} />}
+      {(preview || targets.length > 0) && workspace.scope !== "individual" && <InviteForm key={workspace.code} targets={preview ? [workspace] : targets} tiers={[workspace.level, ...childLevels.map(({ name }) => name)]} preview={preview} onCreated={(code) => setHistory(({ version }) => ({ workspace: code, version: version + 1 }))} />}
+      {!preview && targets.length > 0 && workspace.scope !== "individual" && <InvitationHistory key={history.version} targets={targets} initialWorkspace={history.workspace} />}
     </div>
   );
 }
@@ -108,7 +111,9 @@ function CreateUnitForm({ levels, parentCode }: { levels: HierarchyLevel[]; pare
   </form>;
 }
 
-function InviteForm({ targets, tiers, preview }: { targets: WorkspaceIdentity[]; tiers: string[]; preview: boolean }) {
+function InviteForm({ targets, tiers, preview, onCreated }: { targets: WorkspaceIdentity[]; tiers: string[]; preview: boolean; onCreated: (workspace: string) => void }) {
+  const [method, setMethod] = useState("email");
+  const codeOnly = method === "code";
   const [tier, setTier] = useState("");
   const [target, setTarget] = useState("");
   const [email, setEmail] = useState("");
@@ -129,15 +134,19 @@ function InviteForm({ targets, tiers, preview }: { targets: WorkspaceIdentity[];
     setFailed(false);
     setInvite(null);
     try {
-      const { data, error } = await supabase.rpc("create_workspace_invitations", {
-        p_workspace: selectedTarget.code, p_invites: [{ email: email.trim().toLowerCase(), role }],
-      });
+      const { data, error } = codeOnly
+        ? await supabase.rpc("create_workspace_invitation_code", { p_workspace: selectedTarget.code })
+        : await supabase.rpc("create_workspace_invitations", {
+          p_workspace: selectedTarget.code, p_invites: [{ email: email.trim().toLowerCase(), role }],
+        });
       if (error) throw new Error(error.message);
       const row = Array.isArray(data) ? data[0] : null;
-      if (!row?.token || !row.email) throw new Error("No invite was created.");
+      const code = codeOnly ? data : row?.token;
+      if (typeof code !== "string" || !code) throw new Error("No invite was created.");
       const url = new URL("/invite", window.location.origin);
-      url.hash = new URLSearchParams({ invitation: row.token }).toString();
-      setInvite({ email: row.email, code: row.token, link: url.href });
+      url.hash = new URLSearchParams({ invitation: code }).toString();
+      setInvite({ email: codeOnly ? null : row.email, code, link: url.href, workspace: selectedTarget.name });
+      onCreated(selectedTarget.code);
     } catch (error) {
       setFailed(true);
       setMessage(error instanceof Error ? error.message : "Could not create the invitation.");
@@ -149,7 +158,7 @@ function InviteForm({ targets, tiers, preview }: { targets: WorkspaceIdentity[];
   return <section className="panel space-y-4 p-5 sm:p-6">
     <div>
       <h3 className="flex items-center gap-2 font-semibold"><UserPlus className="size-4 text-[var(--brand)]" />Invite someone</h3>
-      <p className="mt-1 text-sm text-[#65736b]">Choose a tier, then the workspace they should join. Invites are tied to the recipient’s email and expire after seven days.</p>
+      <p className="mt-1 text-sm text-[#65736b]">Choose a tier, then the workspace they should join. Each invitation is single use and expires after seven days.</p>
     </div>
     <form onSubmit={submit}>
       <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2 lg:gap-x-6">
@@ -162,25 +171,39 @@ function InviteForm({ targets, tiers, preview }: { targets: WorkspaceIdentity[];
           {matchingTargets.map((item) => <option value={item.code} key={item.code}>{item.name}</option>)}
         </select></div>
         {tier && matchingTargets.length === 0 && <p role="status" className="text-sm text-[#65736b] sm:col-span-2">{preview ? "This tier has no units in your preview workspace." : "There are no workspaces you can invite to at this tier. Create a unit workspace first."}</p>}
-        <label className="text-sm font-medium">Recipient email<input className={fieldClass} type="email" required maxLength={254} value={email} onChange={(event) => { setEmail(event.target.value); setInvite(null); }} /></label>
-        <div className="text-sm font-medium"><label htmlFor="invitation-access">Access</label><select id="invitation-access" className={fieldClass} value={role} onChange={(event) => { setRole(event.target.value); setInvite(null); }}>
+        <div className="text-sm font-medium"><label htmlFor="invitation-method">Invitation method</label>
+          <select id="invitation-method" className={fieldClass} value={method} onChange={(event) => { setMethod(event.target.value); setInvite(null); setMessage(""); }}>
+            <option value="email">Email invitation</option>
+            <option value="code">Code only (no email required)</option>
+          </select>
+        </div>
+        <div className="text-sm font-medium"><label htmlFor="invitation-access">Access</label><select id="invitation-access" className={fieldClass} disabled={codeOnly} value={codeOnly ? "viewer" : role} onChange={(event) => { setRole(event.target.value); setInvite(null); }}>
           <option value="viewer">Member (view only)</option>
           <option value="admin">Admin</option>
         </select></div>
+        {codeOnly
+          ? <p className="text-sm text-[#65736b] sm:col-span-2">Share the code privately. The recipient can join with a verified phone number.</p>
+          : <label className="text-sm font-medium">Recipient email<input className={fieldClass} type="email" required maxLength={254} value={email} onChange={(event) => { setEmail(event.target.value); setInvite(null); }} /></label>}
         <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-          <Button type="submit" disabled={preview || busy || !selectedTarget} className="w-fit">{busy ? "Creating…" : "Create invitation"}</Button>
+          <Button type="submit" disabled={preview || busy || !selectedTarget} className="w-fit">{busy ? "Generating…" : codeOnly ? "Generate code" : "Create invitation"}</Button>
           {preview && <p className="text-sm text-[#65736b]">Invitation codes are available in connected workspaces.</p>}
         </div>
       </fieldset>
     </form>
     {invite && <div className="space-y-3 rounded-lg border border-[#dbe3dd] p-3">
+      <p role="status" className="text-sm font-medium">Invitation ready for {invite.workspace}. Copy it before leaving this page.</p>
       <label className="block text-sm font-medium">Invitation code<input className={fieldClass} readOnly value={invite.code} onFocus={(event) => event.currentTarget.select()} /></label>
       <div className="flex flex-wrap gap-2">
+        <Button variant="outline" onClick={async () => {
+          setFailed(false);
+          try { await navigator.clipboard.writeText(invite.code); setMessage("Invitation code copied."); }
+          catch { setMessage("Select the invitation code above to copy it."); }
+        }}><Copy className="size-4" />Copy code</Button>
         <Button variant="outline" onClick={async () => {
           try { await navigator.clipboard.writeText(invite.link); setMessage("Invitation link copied."); }
           catch { setMessage("Copy the code above or open the email draft."); }
         }}><Copy className="size-4" />Copy link</Button>
-        <Button variant="outline" asChild><a href={`mailto:${encodeURIComponent(invite.email)}?subject=${encodeURIComponent("Your Scribe Log invitation")}&body=${encodeURIComponent(`Join your workspace: ${invite.link}\n\nInvitation code: ${invite.code}`)}`}><Mail className="size-4" />Open email draft</a></Button>
+        {invite.email && <Button variant="outline" asChild><a href={`mailto:${encodeURIComponent(invite.email)}?subject=${encodeURIComponent("Your Scribe Log invitation")}&body=${encodeURIComponent(`Join your workspace: ${invite.link}\n\nInvitation code: ${invite.code}`)}`}><Mail className="size-4" />Open email draft</a></Button>}
       </div>
     </div>}
     {message && <p role={failed ? "alert" : "status"} className="text-sm">{message}</p>}
