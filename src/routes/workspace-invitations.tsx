@@ -5,6 +5,7 @@ import { ScribeMark } from "@/components/brand-mark";
 import { workspaceLevelLabel } from "@/lib/display-labels";
 import { AccessField, AccessLayout, accessActionClass, accessPanelClass } from "@/components/access-layout";
 import { InvitationHistory } from "@/components/invitation-history";
+import { SandboxActivation } from "@/components/sandbox-activation";
 import { PhoneSignIn } from "@/components/phone-sign-in";
 import { Button } from "@/components/ui/button";
 import { InviteForm } from "@/components/workspace-settings";
@@ -130,6 +131,14 @@ function WorkspaceInvitations() {
           <p className="mt-4 break-words text-xs text-[#d2e5d9] sm:hidden">Signed in as {displayName}</p>
         </div>
       </section>
+
+      <SandboxActivation onActivated={async (id) => {
+        const workspaces = await invitationWorkspaces(session.user);
+        if (!workspaces.some((workspace) => workspace.code === id)) {
+          throw new Error("Could not load the test workspace. Try verifying again.");
+        }
+        setSession({ user: session.user, workspaces });
+      }} />
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] lg:gap-6">
         <section aria-labelledby="join-workspace-heading" className="panel min-w-0 p-5 sm:p-6">

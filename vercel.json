@@ -15,6 +15,10 @@
       "destination": "https://fe1zf5f1cp6x079vqsq7wd49.fra.prisma.build/api/workspaces/:path*"
     },
     {
+      "source": "/api/activation/sandbox/:path*",
+      "destination": "https://fe1zf5f1cp6x079vqsq7wd49.fra.prisma.build/api/activation/sandbox/:path*"
+    },
+    {
       "source": "/api/invitations/redeem",
       "destination": "https://fe1zf5f1cp6x079vqsq7wd49.fra.prisma.build/api/invitations/redeem"
     }
