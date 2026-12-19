@@ -41,7 +41,11 @@ function PricingPage() {
         <section aria-labelledby="workspace-pricing" className="p-6 sm:p-10">
           <span className="inline-flex rounded-full border border-[#e5ddc4] bg-[#f7efdc] px-3 py-1 text-xs font-semibold text-[#725016]">Coming soon</span>
           <h2 id="workspace-pricing" className="mt-4 text-2xl font-semibold tracking-tight">Workspace pricing</h2>
-          <p className="mt-2 text-sm leading-6 text-[#53675c]">We’re still finalising pricing. Here’s what you can organise in a Scribe Log workspace.</p>
+          <p className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <strong className="font-display text-4xl font-semibold tracking-[-0.04em]">₦10,000</strong>
+            <span className="text-sm font-medium text-[#53675c]">Provisional price</span>
+          </p>
+          <p className="mt-2 text-sm leading-6 text-[#53675c]">Online checkout isn’t open yet. Here’s what you can organise in a Scribe Log workspace.</p>
           <ul className="my-6 grid gap-3 sm:grid-cols-2">
             {areas.map(({ icon: Icon, title, text }) => <li key={title} className="flex items-start gap-2.5 rounded-xl bg-[#f2f6ef] p-3">
               <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[#27614e]" />
