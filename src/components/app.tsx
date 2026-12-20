@@ -26,6 +26,7 @@ import { connectedWorkspaceEnabled } from "@/lib/connected-workspace";
 import { WorkspaceProfileProvider } from "./workspace-church-profile";
 import { clearWorkspaceWelcome, hasWorkspaceWelcome, WorkspaceWelcome } from "./workspace-welcome";
 import { AppSidebar } from "./app-sidebar";
+import { WorkspaceLoading } from "./workspace-loading";
 import { Overview } from "./overview";
 import { ModulePage } from "./module-page";
 import { WorkspaceSettings } from "./workspace-settings";
@@ -164,7 +165,10 @@ export function App({ requiredLevel, staffRoute = false, staffWorkflow }: {
   const accessReady = hydrated && authSession && (connectedWorkspaceEnabled
     ? verifiedUser === authSession.userId && authSession.provider === "connected" && authSession.workspaces.some((item) => item.code === workspace.code)
     : matchesRoute);
-  if (!accessReady) return <div className="grid min-h-[100dvh] place-items-center bg-[#f4f6f3] px-5 text-center text-sm font-semibold text-[#607068]" role={accessError ? "alert" : "status"}>{accessError || "Verifying workspace access…"}</div>;
+  if (!accessReady) {
+    if (!accessError) return <WorkspaceLoading />;
+    return <div className="grid min-h-[100dvh] place-items-center bg-[#f4f6f3] px-5 text-center text-sm font-semibold text-[#607068]" role="alert">{accessError}</div>;
+  }
 
   return (
     <WorkspaceProfileProvider key={workspace.code} workspace={workspace}>
