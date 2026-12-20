@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { ChevronDown, ChevronsUpDown, LogOut, X } from "lucide-react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { Link } from "@tanstack/react-router";
 import { navigationFor, type NavGroup } from "@/lib/data";
 import { cn } from "@/lib/utils";
 import { useAppStore } from "@/store/app-store";
@@ -123,5 +124,13 @@ function SidebarGroup({ group, activePage, onSelect }: {
 }
 
 function Logo() {
-  return <><ScribeMark inverse className="size-10 shrink-0" /><div><div className="font-display text-[17px] font-semibold tracking-[-0.02em]">Scribe Log</div><div className="text-[9px] font-semibold uppercase tracking-[0.18em] text-white/40">Church workspace</div></div></>;
+  return (
+    <Link to="/" aria-label="Scribe Log home" className="flex min-h-11 items-center gap-3 rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/80">
+      <ScribeMark inverse className="size-10 shrink-0" />
+      <span>
+        <span className="block font-display text-[17px] font-semibold tracking-[-0.02em]">Scribe Log</span>
+        <span className="block text-[9px] font-semibold uppercase tracking-[0.18em] text-white/40">Church workspace</span>
+      </span>
+    </Link>
+  );
 }
