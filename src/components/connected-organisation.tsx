@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { PillSelect } from "./ui/pill-select";
 import { ArrowDown, ArrowLeft, ArrowUp, Building2, ChevronRight, KeyRound, Network, Plus, Trash2 } from "lucide-react";
 import type { WorkspaceIdentity } from "@/lib/data";
@@ -13,7 +13,7 @@ import { Sheet, SheetClose, SheetContent, SheetTrigger } from "./ui/sheet";
 import { ChurchSummary, GeneralInformation } from "./workspace-church-profile";
 
 type Level = { id: string; name: string };
-type Unit = { id: string; name: string; tier: string; parent_id: string };
+type Unit = { id: string; name: string; tier: string; parent_id: string; organisation_level_id?: string | null; fac_code?: string | null };
 type Structure = { levels: Level[]; units: Unit[]; truncated: boolean; canEditLevels: boolean; canCreateUnit: boolean; parentLevelIndex: number };
 
 const inputClass = "w-full rounded-xl border border-[#dfe6e1] bg-white px-3 py-2.5 text-sm text-[#213229] focus:outline-[var(--brand)]";
@@ -113,7 +113,7 @@ export function ConnectedOrganisation({ workspace }: { workspace: WorkspaceIdent
         : !structure ? <p role="status" className={rowClass}>Loading church structure…</p>
         : <>
           <StructureDesigner levels={structure.levels} canEdit={structure.canEditLevels} onSave={save} />
-          <UnitDirectory workspace={workspace} units={structure.units} truncated={structure.truncated} />
+          <UnitDirectory workspace={workspace} units={structure.units} levels={structure.levels.slice(structure.parentLevelIndex + 1)} truncated={structure.truncated} />
           {adding && <AddUnit workspace={workspace} levels={structure.levels.slice(structure.parentLevelIndex + 1)}
             onClose={() => setAdding(false)} onCreate={create} />}
         </>}
@@ -121,24 +121,62 @@ export function ConnectedOrganisation({ workspace }: { workspace: WorkspaceIdent
   </div>;
 }
 
-function UnitDirectory({ workspace, units, truncated }: { workspace: WorkspaceIdentity; units: Unit[]; truncated: boolean }) {
+function UnitDirectory({ workspace, units, levels, truncated }: { workspace: WorkspaceIdentity; units: Unit[]; levels: Level[]; truncated: boolean }) {
   const [search, setSearch] = useState("");
+  const [selected, setSelected] = useState("all");
+  const tabId = useId();
   const names = new Map(units.map(({ id, name }) => [id, name]));
   names.set(workspace.code, workspace.name);
-  const matching = units.filter((unit) => [unit.name, unit.tier, names.get(unit.parent_id)].some((text) => text?.toLowerCase().includes(search.trim().toLowerCase())));
+  const tierOf = (unit: Unit) => {
+    if (unit.organisation_level_id) return levels.find(({ id }) => id === unit.organisation_level_id)?.id ?? "other";
+    return levels.find(({ id, name }) => [id, name].some((label) => label.trim().toLowerCase() === unit.tier.trim().toLowerCase()))?.id ?? "other";
+  };
+  const tiered = units.map((unit) => ({ unit, tier: tierOf(unit) }));
+  const counts = new Map<string, number>();
+  tiered.forEach(({ tier }) => counts.set(tier, (counts.get(tier) ?? 0) + 1));
+  const tabs = [{ id: "all", name: "All units" }, ...levels, ...(counts.has("other") ? [{ id: "other", name: "Other tiers" }] : [])];
+  const active = tabs.some(({ id }) => id === selected) ? selected : "all";
+  const query = search.trim().toLowerCase();
+  const matching = tiered.filter(({ unit, tier }) => (active === "all" || tier === active) &&
+    [unit.name, unit.tier, unit.fac_code, names.get(unit.parent_id)].some((text) => text?.toLowerCase().includes(query)));
   return <section aria-label="Church unit directory" className="panel overflow-hidden">
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e3e9e5] px-4 py-3 sm:px-5">
-      <h3 className="text-sm font-semibold text-[#24352c]">Unit directory</h3>
+    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
+      <div><h3 className="text-sm font-semibold text-[#24352c]">Unit directory</h3>
+        <p className="mt-1 text-xs text-[#65736b]">FAC codes identify units. Use a separate invitation to grant access.</p>
+      </div>
       {units.length > 0 && <input type="search" aria-label="Search church units" placeholder="Search church units…" value={search} onChange={(event) => setSearch(event.target.value)} className={inputClass + " sm:max-w-xs"} />}
     </div>
-    {matching.length ? <ul className="divide-y divide-[#e3e9e5]">
-      {matching.map((unit) => <li key={unit.id} className="flex items-center gap-3 px-4 py-3 sm:px-5">
-        <span aria-hidden className={iconClass}><Building2 className="size-4" /></span>
-        <div className="min-w-0 break-words"><p className="text-sm font-semibold text-[#24352c]">{unit.name}</p>
-          <p className="text-xs text-[#65736b]">{workspaceLevelLabel(unit.tier)}{names.get(unit.parent_id) && ` · Reports to ${names.get(unit.parent_id)}`}</p></div>
-      </li>)}
-    </ul> : <p className="px-4 py-5 text-sm text-[#65736b] sm:px-5">{units.length ? "No units match this search." : "No church units yet."}</p>}
-    {truncated && <p className="border-t border-[#e3e9e5] px-4 py-3 text-xs text-[#65736b] sm:px-5">Showing the first 500 units.</p>}
+    <div role="tablist" aria-label="Church tiers" className="flex overflow-x-auto border-b border-[#e3e9e5] px-3 sm:px-4">
+      {tabs.map(({ id, name }, index) => <button key={id} type="button" role="tab" id={`${tabId}-${id}`}
+        aria-selected={active === id} aria-controls={`${tabId}-panel`} tabIndex={active === id ? 0 : -1}
+        onClick={() => setSelected(id)}
+        onKeyDown={(event) => {
+          const last = tabs.length - 1;
+          const next = event.key === "ArrowRight" ? (index + 1) % tabs.length : event.key === "ArrowLeft" ? (index + last) % tabs.length
+            : event.key === "Home" ? 0 : event.key === "End" ? last : -1;
+          if (next < 0) return;
+          event.preventDefault();
+          const tab = tabs[next].id;
+          setSelected(tab);
+          document.getElementById(`${tabId}-${tab}`)?.focus();
+        }}
+        className="flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 border-transparent px-3.5 text-sm font-medium text-[#52635a] hover:bg-[var(--brand-soft)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--brand)] aria-selected:border-[var(--brand)] aria-selected:text-[var(--brand)]">
+        {name}<span className="rounded-full bg-[var(--brand-soft)] px-1.5 py-0.5 text-xs font-semibold tabular-nums">{id === "all" ? units.length : counts.get(id) ?? 0}</span>
+      </button>)}
+    </div>
+    <div role="tabpanel" id={`${tabId}-panel`} aria-labelledby={`${tabId}-${active}`} tabIndex={0}>
+      {matching.length ? <ul className="divide-y divide-[#e3e9e5]">
+        {matching.map(({ unit }) => <li key={unit.id} className="flex items-center gap-3 px-4 py-3 sm:px-5">
+          <span aria-hidden className={iconClass}><Building2 className="size-4" /></span>
+          <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+            <div className="min-w-0 break-words"><p className="text-sm font-semibold text-[#24352c]">{unit.name}</p>
+              <p className="text-xs text-[#65736b]">{workspaceLevelLabel(unit.tier)}{names.get(unit.parent_id) && ` · Reports to ${names.get(unit.parent_id)}`}</p></div>
+            {unit.fac_code && <code className="select-all whitespace-nowrap rounded-md bg-[var(--brand-soft)] px-2 py-1 text-xs font-semibold text-[var(--brand)]">{unit.fac_code}</code>}
+          </div>
+        </li>)}
+      </ul> : <p className="px-4 py-5 text-sm text-[#65736b]">{query ? "No units match this search." : active === "all" ? "No church units yet." : "No units at this tier yet."}</p>}
+      {truncated && <p className="border-t border-[#e3e9e5] px-4 py-3 text-xs text-[#65736b] sm:px-5">Showing the first 500 units. Tab counts reflect the units shown.</p>}
+    </div>
   </section>;
 }
 
