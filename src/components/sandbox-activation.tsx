@@ -33,7 +33,7 @@ export function SandboxActivation({ onActivated }: { onActivated: (id: string) =
         setStatus("Sandbox payment verified. Your workspace is ready.");
       } else if (result.checkoutUrl && mode === "start") {
         const url = new URL(result.checkoutUrl);
-        if (url.origin !== "https://checkout.bachs.io" || url.username || url.password) throw new Error("Unexpected checkout link.");
+        if (url.origin !== "https://sandbox-checkout.bachs.io" || url.username || url.password) throw new Error("Unexpected checkout link.");
         window.location.assign(url.href);
       } else throw new Error("Checkout is temporarily unavailable.");
     } catch (failure) {
