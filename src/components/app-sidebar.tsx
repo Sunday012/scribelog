@@ -47,7 +47,6 @@ export function AppSidebar({ open, onClose, activePage, onSelect }: { open: bool
               const itemLabel = workspaceLevelLabel(item.level);
               return <DropdownMenu.Item key={item.code} onSelect={() => { if (authSession?.provider === "connected") window.location.assign(connectedDashboardUrl(item.code)); else { setWorkspace(item); window.location.assign("/dashboard"); } }} className="flex cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 outline-none hover:bg-[#f1f5f2]"><WorkspaceBadge key={workspace.code === item.code ? logo : undefined} logo={workspace.code === item.code ? logo : null} label={itemLabel} compact /><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{item.name}</span><span className="block text-[10px] text-[#88938c]">{itemLabel}</span></span>{workspace.code === item.code && <span className="size-1.5 rounded-full bg-[var(--brand)]" />}</DropdownMenu.Item>;
             })}
-            {accessibleWorkspaces.length === 1 && <div className="px-2.5 py-2 text-[11px] leading-4 text-[#8a958e]">Your account is restricted to this church workspace.</div>}
           </DropdownMenu.Content></DropdownMenu.Portal>
         </DropdownMenu.Root>
       </div>
