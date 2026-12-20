@@ -35,6 +35,7 @@ function InvitationList({ workspace, connected }: { workspace: string; connected
   const [revoking, setRevoking] = useState("");
   const [copying, setCopying] = useState("");
   const [manualCode, setManualCode] = useState("");
+  const [replacement, setReplacement] = useState("");
   const mounted = useRef(false);
   useEffect(() => {
     mounted.current = true;
@@ -85,18 +86,19 @@ function InvitationList({ workspace, connected }: { workspace: string; connected
     }
   }
 
-  async function copyCode(id: string) {
+  async function copyCode(id: string, replace = false) {
     if (copying || revoking) return;
     setCopying(id);
     try {
       const { code } = await invitationApi<{ code: string }>(
-        `/api/workspaces/${encodeURIComponent(workspace)}/invitations/${encodeURIComponent(id)}/copy-code`,
+        `/api/workspaces/${encodeURIComponent(workspace)}/invitations/${encodeURIComponent(id)}/${replace ? "replace-code" : "copy-code"}`,
         { method: "POST", body: {} },
       );
       if (!mounted.current) return;
+      if (replace) { setReplacement(""); setRefresh((current) => current + 1); }
       try {
         await navigator.clipboard.writeText(code);
-        if (mounted.current) toast.success("Invitation code copied.");
+        if (mounted.current) toast.success(replace ? "Replacement code copied." : "Invitation code copied.");
       } catch {
         if (mounted.current) setManualCode(code);
       }
@@ -123,6 +125,11 @@ function InvitationList({ workspace, connected }: { workspace: string; connected
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           <span className={record.status === "Active" ? "rounded-full bg-[var(--brand-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--brand)]" : "rounded-full bg-[#eef1ee] px-2.5 py-1 text-xs font-semibold text-[#52635a]"}>{record.status}</span>
+          {connected && record.status === "Active" && record.can_copy === false && (
+            <Button type="button" variant="outline" disabled={!!revoking || !!copying} onClick={() => setReplacement(record.id)}>
+              Replace code
+            </Button>
+          )}
           {connected && record.status === "Active" && record.can_copy && <Button type="button" variant="outline" disabled={!!revoking || !!copying} onClick={() => void copyCode(record.id)}>
             <Copy aria-hidden="true" className="size-4" />{copying === record.id ? "Copying…" : "Copy code"}
           </Button>}
@@ -132,6 +139,17 @@ function InvitationList({ workspace, connected }: { workspace: string; connected
         </div>
       </li>)}
     </ul>}
+    {replacement && <Dialog open onOpenChange={(open) => { if (!open && !copying) setReplacement(""); }}>
+      <DialogContent>
+        <DialogHeader title="Replace invitation code?" description="Anyone you sent the original code or link to will need the replacement. The new code uses the same access and expiry." />
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button type="button" variant="outline" disabled={!!copying} onClick={() => setReplacement("")}>Cancel</Button>
+          <Button type="button" disabled={!!copying} onClick={() => void copyCode(replacement, true)}>
+            {copying ? "Replacing…" : "Replace and copy"}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>}
     {manualCode && <Dialog open onOpenChange={(open) => { if (!open) setManualCode(""); }}>
       <DialogContent>
         <DialogHeader title="Copy invitation code" description="Automatic copying was blocked. Select and copy this code, then share it privately." />
