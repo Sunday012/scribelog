@@ -29,6 +29,7 @@ import { AppSidebar } from "./app-sidebar";
 import { Overview } from "./overview";
 import { ModulePage } from "./module-page";
 import { WorkspaceSettings } from "./workspace-settings";
+import { ConnectedOrganisation } from "./connected-organisation";
 import { StaffForm } from "./staff-form";
 import { Button } from "./ui/button";
 import { Dialog, DialogContent, DialogHeader } from "./ui/dialog";
@@ -206,6 +207,8 @@ export function App({ requiredLevel, staffRoute = false, staffWorkflow }: {
         <main className="mx-auto max-w-[1520px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           {activePage === "Overview" ? <Overview onCreate={() => setCreateOpen(true)} />
             : activePage === "Settings" ? <WorkspaceSettings key={workspace.code} />
+            : connectedWorkspaceEnabled && activePage === "Organisation" ? <ConnectedOrganisation key={workspace.code} workspace={workspace} />
+            : connectedWorkspaceEnabled && activePage === "People" ? <ModulePage key={`people-${workspace.code}`} page="People" connectedPeople />
             : connectedWorkspaceEnabled ? <section className="panel p-5 text-sm leading-6 text-[#52635a]"><h2 className="mb-1 font-display text-lg font-semibold text-[#213229]">{activePage}</h2><p>Records for this section aren’t connected to the staging database yet.</p></section>
             : <ModulePage key={`${activePage}-${workspace.code}-${staffWorkflow ?? ""}`} page={activePage} staffWorkflow={staffWorkflow} />}
         </main>

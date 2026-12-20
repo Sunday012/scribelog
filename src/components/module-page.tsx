@@ -17,6 +17,8 @@ import { StaffCategories, staffActions } from "./staff-categories";
 import { StaffAppointmentDialog, type SaveStaffAppointment } from "./staff-roster";
 import { appointmentPersonId, staffPersonKey, staffRoster } from "@/lib/staff-roster";
 
+import { approveConnectedPerson, createConnectedPerson, readConnectedPeople, type ConnectedPeopleResult } from "@/lib/connected-people";
+
 const pageCopy: Record<string, { title: string; description: string; action: string }> = {
   Organisation: { title: "Church organisation", description: "Define your own structure, then manage your main branch, other church units and transfers.", action: "Add church unit" },
   People: { title: "Membership", description: "Members, communicants, baptism, cards, permits, licences and departments.", action: "Add member record" },
@@ -89,7 +91,7 @@ function useModuleRecords(enabled: boolean, workspaceCode: string, module: "Asse
   return remote;
 }
 
-export function ModulePage({ page, staffWorkflow }: { page: string; staffWorkflow?: string }) {
+export function ModulePage({ page, staffWorkflow, connectedPeople = false }: { page: string; staffWorkflow?: string; connectedPeople?: boolean }) {
   const copy = pageCopy[page] ?? pageCopy.People;
   const { workspace, authSession, moduleRecords, auditEntries, hierarchyLevels: savedHierarchyLevels, addModuleRecord, updateRecordStatus, updateStaffAppointment } = useAppStore();
   const setActivePage = useAppStore((state) => state.setActivePage);
@@ -98,6 +100,46 @@ export function ModulePage({ page, staffWorkflow }: { page: string; staffWorkflo
   const [activeWorkflow, setActiveWorkflow] = useState(staffWorkflow ?? "");
   const [query, setQuery] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
+  const [people, setPeople] = useState<(ConnectedPeopleResult & { workspace: string }) | null>(null);
+  const [peopleError, setPeopleError] = useState("");
+  const [approving, setApproving] = useState<string | null>(null);
+  const [peopleReload, setPeopleReload] = useState(0);
+  const currentPeople = people?.workspace === workspace.code ? people : null;
+  useEffect(() => {
+    if (!connectedPeople) return;
+    let active = true;
+    setPeopleError("");
+    void readConnectedPeople(workspace.code).then(
+      (loaded) => { if (active) setPeople({ ...loaded, workspace: workspace.code }); },
+      (error: Error) => { if (active) setPeopleError(error.message || "Couldn’t load membership records."); },
+    );
+    return () => { active = false; };
+  }, [connectedPeople, workspace.code, peopleReload]);
+
+  const storeConnectedPerson = (record: ModuleRecord) => setPeople((current) => {
+    if (!current || current.workspace !== record.workspaceCode) return current;
+    const index = current.records.findIndex((item) => item.id === record.id);
+    if (index !== -1) return { ...current, records: current.records.map((item) => item.id === record.id ? record : item) };
+    const records = [record, ...current.records];
+    return { ...current, truncated: current.truncated || records.length > 1000, records: records.slice(0, 1000) };
+  });
+
+  async function approveMembershipRecord(id: string) {
+    if (approving || !currentPeople) return;
+    setApproving(id);
+    setPeopleError("");
+    try { storeConnectedPerson(await approveConnectedPerson(workspace.code, id)); }
+    catch (error) { setPeopleError(error instanceof Error ? error.message : "Couldn’t approve this record."); }
+    finally { setApproving(null); }
+  }
+
+  const peopleFeedback = connectedPeople && <>
+    {!currentPeople && !peopleError && <p role="status" className="text-sm text-[#65736b]">Loading membership records…</p>}
+    {peopleError && <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+      <span>{peopleError}</span>{!currentPeople && <button type="button" className="font-semibold underline" onClick={() => setPeopleReload((value) => value + 1)}>Try again</button>}
+    </div>}
+    {currentPeople?.truncated && <p role="status" className="rounded-xl border border-[#e6dbbe] bg-[#faf4e6] p-3 text-sm text-[#6d5323]">Showing the latest 1,000 membership records. Counts, search and exports apply to these records only.</p>}
+  </>;
   const [appointmentPerson, setAppointmentPerson] = useState<ModuleRecord | null>(null);
   const appointmentTrigger = useRef<HTMLButtonElement | null>(null);
   const organisation = page === "Organisation";
@@ -109,11 +151,12 @@ export function ModulePage({ page, staffWorkflow }: { page: string; staffWorkflo
   const cloudOrganisation = organisation && isSupabaseConfigured;
   const remote = useOrganisationData(cloudOrganisation, workspace.code);
   const pageRecords = useMemo(() => {
+    if (connectedPeople) return currentPeople?.records ?? [];
     const matching = moduleRecords.filter((record) => record.page === page && recordInWorkspace(record, workspace));
     const combined = new Map((assets || staff ? savedRecords : remote)?.records.map((record) => [record.id, record]));
     matching.forEach((record) => combined.set(record.id, record));
     return Array.from(combined.values());
-  }, [moduleRecords, page, remote, workspace, assets, staff, savedRecords]);
+  }, [connectedPeople, currentPeople, moduleRecords, page, remote, workspace, assets, staff, savedRecords]);
   const unitRecords = pageRecords.filter((record) => ["units", "areas", "districts", "assemblies"].includes(record.workflow));
   const organisationReady = !cloudOrganisation || Boolean(remote && !remote.error);
   const mainBranchAssets = assets && isRootWorkspace(workspace);
@@ -125,7 +168,9 @@ export function ModulePage({ page, staffWorkflow }: { page: string; staffWorkflo
     ? addWorkflows : workflows;
   const initialAddWorkflow = addWorkflows.some((workflow) => workflow.id === activeWorkflow)
     ? activeWorkflow : addWorkflows[0]?.id ?? "";
-  const canCreate = organisationReady && canAddModuleRecord;
+  const canCreate = connectedPeople
+    ? Boolean(currentPeople) && (workspace.role === "owner" || workspace.role === "admin")
+    : organisationReady && canAddModuleRecord;
   const canEdit = isRootWorkspace(workspace) && (!isSupabaseConfigured || ["owner", "admin"].includes(workspace.role));
 
   const selected = workflows.find((workflow) => workflow.id === activeWorkflow) ?? workflows[0];
@@ -188,7 +233,11 @@ export function ModulePage({ page, staffWorkflow }: { page: string; staffWorkflo
 
   const exportRows = () => {
     const values = records.map((record) => [record.reference, record.title, record.unit, record.status, record.date, record.detail, Object.entries(record.fields ?? {}).filter(([label]) => label !== staffPersonKey).map(([label, value]) => `${recordFieldLabel(label)}: ${value}`).join("; ")]);
-    const csv = [["Reference", "Title", "Unit", "Status", "Date", "Details", "Structured fields"], ...values].map((row) => row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(",")).join("\n");
+    const csvCell = (cell: string) => {
+      const text = connectedPeople && /^[\s]*[=+@\-]|^[\t\r\n]/u.test(cell) ? "'" + cell : cell;
+      return `"${text.replaceAll('"', '""')}"`;
+    };
+    const csv = [["Reference", "Title", "Unit", "Status", "Date", "Details", "Structured fields"], ...values].map((row) => row.map(csvCell).join(",")).join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const anchor = document.createElement("a");
     anchor.href = url;
@@ -233,10 +282,11 @@ export function ModulePage({ page, staffWorkflow }: { page: string; staffWorkflo
         <h2 className="font-display text-2xl font-semibold tracking-[-0.035em] text-[#17271f] sm:text-[28px]">{copy.title}</h2>
         <p className="mt-1.5 text-sm text-[#65736b]">{copy.description}</p>
       </section>
+      {peopleFeedback}
       <section aria-label={`${page} categories`} className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
         {visibleWorkflows.map(({ id, label, description }) => {
           const count = id === "units" ? unitRecords.length : pageRecords.filter((record) => record.workflow === id).length;
-          const loaded = (!cloudRecords || (savedRecords && !savedRecords.error)) && organisationReady;
+          const loaded = connectedPeople ? Boolean(currentPeople) : (!cloudRecords || (savedRecords && !savedRecords.error)) && organisationReady;
           return <button key={id} type="button" onClick={() => { setQuery(""); setActiveWorkflow(id); }}
             className="panel flex min-h-32 flex-col gap-3 p-4 text-left transition-colors hover:border-[var(--brand)]! focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]">
             <span className="flex items-start justify-between gap-2">
@@ -254,7 +304,7 @@ export function ModulePage({ page, staffWorkflow }: { page: string; staffWorkflo
     </div>;
   }
 
-  const createAction = !staffAppointments && (!staff || canCreate) && <Button disabled={!canCreate} onClick={() => setCreateOpen(true)}>
+  const createAction = !staffAppointments && (!(staff || connectedPeople) || canCreate) && <Button disabled={!canCreate} onClick={() => setCreateOpen(true)}>
     <Plus className="size-4" />{staffCategory ? staffActions[staffCategory.id] ?? "Add record" : activeWorkflow === "hq" ? "Add main branch profile" : activeWorkflow === "units" ? "Add church unit" : page === "People" && activeWorkflow !== "members" ? "Add record" : copy.action}
   </Button>;
 
@@ -289,6 +339,8 @@ export function ModulePage({ page, staffWorkflow }: { page: string; staffWorkflo
       </button>
     </div>}
 
+    {peopleFeedback}
+    {connectedPeople && !currentPeople ? null : <>
     {cloudRecords && (!savedRecords || savedRecords.error) && (
       <p role="status" className="text-sm text-[#65736b]">{savedRecords?.error
         ? staff ? "Couldn’t load saved staff records." : "Couldn’t load saved assets."
@@ -302,7 +354,7 @@ export function ModulePage({ page, staffWorkflow }: { page: string; staffWorkflo
     </section>}
 
     <section className="panel overflow-hidden print:shadow-none">
-      <div className="flex flex-col gap-3 border-b border-[#e9ece9] p-4 sm:flex-row sm:items-center sm:p-5 print:hidden"><div className="relative flex-1 sm:max-w-sm"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#99a39c]" /><input aria-label={`Search ${page.toLowerCase()}`} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={staff ? "Search staff by name…" : `Search ${selected?.label.toLowerCase() ?? page.toLowerCase()}...`} className="h-10 w-full rounded-xl border border-[#dfe4e0] bg-[#f9faf9] pl-9 pr-3 text-sm outline-none focus:border-[var(--brand)] focus:bg-white focus:ring-4 focus:ring-[var(--brand)]/10" /></div><Button variant="outline"><Filter className="size-4" />Filter</Button><Button variant="outline" onClick={async () => { const { downloadModuleReportPdf } = await import("@/lib/pdf"); downloadModuleReportPdf({ page, workflow: selected?.label ?? page, records, workspace, generatedBy: authSession?.administrator ?? "Workspace administrator" }); }}><FileDown className="size-4" />PDF report</Button><Button variant="outline" onClick={exportRows}><Download className="size-4" />CSV</Button></div>
+      <div className="flex flex-col gap-3 border-b border-[#e9ece9] p-4 sm:flex-row sm:items-center sm:p-5 print:hidden"><div className="relative flex-1 sm:max-w-sm"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#99a39c]" /><input aria-label={`Search ${page.toLowerCase()}`} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={staff ? "Search staff by name…" : `Search ${selected?.label.toLowerCase() ?? page.toLowerCase()}...`} className="h-10 w-full rounded-xl border border-[#dfe4e0] bg-[#f9faf9] pl-9 pr-3 text-sm outline-none focus:border-[var(--brand)] focus:bg-white focus:ring-4 focus:ring-[var(--brand)]/10" /></div>{!connectedPeople && <Button variant="outline"><Filter className="size-4" />Filter</Button>}<Button variant="outline" onClick={async () => { const { downloadModuleReportPdf } = await import("@/lib/pdf"); downloadModuleReportPdf({ page, workflow: selected?.label ?? page, records, workspace, generatedBy: authSession?.administrator ?? "Workspace administrator" }); }}><FileDown className="size-4" />PDF report</Button><Button variant="outline" onClick={exportRows}><Download className="size-4" />CSV</Button></div>
       {staff && <RecordList records={visiblePeople} ariaLabel="Staff roster"
         recordMetadata={(person) => staffSourcePage ? person : currentAppointments.get(person.id)}
         onOpen={staffAppointments ? openPerson : undefined}
@@ -314,18 +366,26 @@ export function ModulePage({ page, staffWorkflow }: { page: string; staffWorkflo
       {(!staff || showStaffCategoryRecords) && <>
         {staff && <h3 className="border-t border-[#eef1ee] px-5 py-3 text-sm font-semibold">{staffAppointments ? "Unlinked appointments" : `${staffCategory?.label} records`}</h3>}
         <RecordList records={displayedCategoryRecords}
-          onApprove={staff && !canCreate ? undefined : (id) => updateRecordStatus(id, "Approved")}
+          onApprove={connectedPeople ? (canCreate ? approveMembershipRecord : undefined) : staff && !canCreate ? undefined : (id) => updateRecordStatus(id, "Approved")}
+          approvingId={connectedPeople ? approving : null}
           onDownload={downloadRecord}
         />
       </>}
-      <div className="flex items-center justify-between border-t border-[#ecefec] px-5 py-3 text-xs text-[#7f8b84]"><span>{staff ? `${visiblePeople.length} ${visiblePeople.length === 1 ? "person" : "people"}` : `${records.length} ${selected?.label.toLowerCase() ?? "records"}`}</span>{!staff && <button disabled={!canCreate} onClick={() => setCreateOpen(true)} className="flex items-center gap-1 font-bold text-[var(--brand)]"><Plus className="size-3" />Add record</button>}</div>
+      <div className="flex items-center justify-between border-t border-[#ecefec] px-5 py-3 text-xs text-[#7f8b84]"><span>{staff ? `${visiblePeople.length} ${visiblePeople.length === 1 ? "person" : "people"}` : `${records.length} ${selected?.label.toLowerCase() ?? "records"}`}</span>{!staff && (!connectedPeople || canCreate) && <button disabled={!canCreate} onClick={() => setCreateOpen(true)} className="flex items-center gap-1 font-bold text-[var(--brand)]"><Plus className="size-3" />Add record</button>}</div>
     </section>
+    </>}
 
     {staffAppointments && appointmentPerson && <StaffAppointmentDialog key={appointmentPerson.id} person={appointmentPerson}
       appointments={appointments.filter((record) => appointmentPersonId(record) === appointmentPerson.id)}
       canEdit={canCreate} busy={cloudRecords && !savedRecords} onSave={saveAppointment} onClose={closePerson}
     />}
-    {createOpen && canCreate && <RecordDialog key={initialAddWorkflow} open={createOpen} onOpenChange={setCreateOpen} page={page} workspace={workspace.name} workspaceCode={workspace.code} workflows={staff || !detail ? addWorkflows : addWorkflows.filter(({ id }) => id === detail.id)} initialWorkflow={initialAddWorkflow} hierarchyLevels={hierarchyLevels} unitRecords={unitRecords} onSave={async (record, assetDraft) => {
+    {createOpen && canCreate && <RecordDialog key={initialAddWorkflow} open={createOpen} onOpenChange={setCreateOpen} page={page} workspace={workspace.name} workspaceCode={workspace.code} workflows={staff || !detail ? addWorkflows : addWorkflows.filter(({ id }) => id === detail.id)} initialWorkflow={initialAddWorkflow} connectedPeople={connectedPeople} hierarchyLevels={hierarchyLevels} unitRecords={unitRecords} onSave={async (record, assetDraft) => {
+      if (connectedPeople) {
+        const created = await createConnectedPerson(workspace.code, record);
+        storeConnectedPerson(created);
+        setQuery("");
+        return created;
+      }
       const created = await addModuleRecord(record, assetDraft);
       if (assets) {
         setActiveWorkflow(created.workflow);
@@ -473,9 +533,10 @@ function StructureDesigner({ levels, workspace, canEdit, unitRecords }: {
   );
 }
 
-function RecordList({ records, onApprove, onDownload, onOpen, recordMetadata = (record) => record, ariaLabel = "Records", emptyTitle, emptyDetail }: {
+function RecordList({ records, onApprove, onDownload, onOpen, recordMetadata = (record) => record, ariaLabel = "Records", emptyTitle, emptyDetail, approvingId }: {
   records: ModuleRecord[];
   onApprove?: (id: string) => void;
+  approvingId?: string | null;
   onDownload?: (record: ModuleRecord) => void;
   onOpen?: (record: ModuleRecord, trigger: HTMLButtonElement | null) => void;
   recordMetadata?: (record: ModuleRecord) => Pick<ModuleRecord, "status" | "date"> | undefined;
@@ -508,7 +569,7 @@ function RecordList({ records, onApprove, onDownload, onOpen, recordMetadata = (
   const actions = (record: ModuleRecord) => <div className="flex items-center justify-end gap-1">
     <AssetPhotoButton record={record} />
     {onDownload && <button type="button" onClick={() => onDownload(record)} aria-label={`Download ${record.reference} PDF`} className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold text-[var(--brand)] hover:bg-[var(--brand-soft)]"><FileDown aria-hidden className="size-3.5" />PDF</button>}
-    {onApprove && ["Draft", "Pending"].includes(record.status) && <button type="button" onClick={() => onApprove(record.id)} className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold text-[var(--brand)] hover:bg-[var(--brand-soft)]"><Check aria-hidden className="size-3.5" />Approve</button>}
+    {onApprove && ["Draft", "Pending"].includes(record.status) && <button type="button" onClick={() => onApprove(record.id)} disabled={Boolean(approvingId)} className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold text-[var(--brand)] hover:bg-[var(--brand-soft)]"><Check aria-hidden className="size-3.5" />{approvingId === record.id ? "Approving…" : "Approve"}</button>}
     {onOpen && <ChevronRight aria-hidden className="size-4 shrink-0 text-[var(--brand)]" />}
   </div>;
 
@@ -557,7 +618,7 @@ function RecordList({ records, onApprove, onDownload, onOpen, recordMetadata = (
   </>;
 }
 
-function RecordDialog({ open, onOpenChange, page, workspace, workspaceCode, workflows, initialWorkflow, hierarchyLevels, unitRecords, onSave }: { open: boolean; onOpenChange: (open: boolean) => void; page: string; workspace: string; workspaceCode: string; workflows: WorkflowDefinition[]; initialWorkflow: string; hierarchyLevels: HierarchyLevel[]; unitRecords: ModuleRecord[]; onSave: (record: Omit<ModuleRecord, "id" | "reference" | "createdAt">, assetDraft?: { id: string; workspaceCode: string }) => Promise<ModuleRecord> }) {
+function RecordDialog({ open, onOpenChange, page, workspace, workspaceCode, workflows, initialWorkflow, hierarchyLevels, unitRecords, connectedPeople = false, onSave }: { open: boolean; onOpenChange: (open: boolean) => void; page: string; workspace: string; workspaceCode: string; workflows: WorkflowDefinition[]; initialWorkflow: string; hierarchyLevels: HierarchyLevel[]; unitRecords: ModuleRecord[]; connectedPeople?: boolean; onSave: (record: Omit<ModuleRecord, "id" | "reference" | "createdAt">, assetDraft?: { id: string; workspaceCode: string }) => Promise<ModuleRecord> }) {
   const [title, setTitle] = useState("");
   const [workflow, setWorkflow] = useState(initialWorkflow);
   const [status, setStatus] = useState<RecordStatus>("Draft");
@@ -638,7 +699,7 @@ function RecordDialog({ open, onOpenChange, page, workspace, workspaceCode, work
         fields: hqFields ?? unitFields ?? (isAsset ? { "Asset type": workflows.find((item) => item.id === workflow)?.label ?? "" } : undefined),
         attachment,
       }, assetDraft);
-      if (!isAsset && file) void uploadRecordAttachment(file, workspaceCode, created.id);
+      if (!connectedPeople && !isAsset && file) void uploadRecordAttachment(file, workspaceCode, created.id);
       onOpenChange(false);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Could not save this record.");
@@ -670,7 +731,7 @@ function RecordDialog({ open, onOpenChange, page, workspace, workspaceCode, work
     </Dialog>;
   }
 
-  return <Dialog open={open} onOpenChange={(next) => { if (!saving && !preparingPhoto) onOpenChange(next); }}><DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl"><DialogHeader title={staffAction ?? (isAsset ? "Add asset" : `New ${page.toLowerCase()} record`)} description={staffAction ? "Add the details for this record." : isAsset ? "Add a photo if you have one." : "Create the record now. When Supabase is configured, data and attachments sync securely to the church workspace."} /><form onSubmit={submit} className="space-y-4"><FormField label="Name or title" value={title} onChange={setTitle} placeholder="Enter the record title" required />{(!staffAction || showStatusField) && <div className="grid gap-4 sm:grid-cols-2">{!staffAction && <SelectField label={isAsset ? "Asset type" : "Workflow"} value={workflow} onChange={setWorkflow} options={workflows.map((item) => ({ value: item.id, label: item.label }))} />}{showStatusField && <SelectField label="Status" value={status} onChange={(value) => setStatus(value as RecordStatus)} options={statuses.map((item) => ({ value: item, label: item }))} />}</div>}<div className="grid gap-4 sm:grid-cols-2"><FormField label="Date" type="date" value={date} onChange={setDate} required /><label className="block"><span className="mb-1.5 block text-xs font-bold text-[#526059]">Church unit</span><input value={workspace} disabled className="h-11 w-full rounded-xl border border-[#d9e0db] bg-[#f1f4f1] px-3.5 text-sm text-[#7e8983]" /></label></div><label className="block"><span className="mb-1.5 block text-xs font-bold text-[#526059]">{isStaffRecord ? "Details (optional)" : "Details"}</span><textarea value={detail} onChange={(event) => setDetail(event.target.value)} required={!isStaffRecord} rows={4} placeholder={isStaffRecord ? "Add any extra notes" : "Add details needed for review and reporting"} className="w-full resize-none rounded-xl border border-[#d9e0db] bg-[#fafbfa] px-3.5 py-3 text-sm outline-none focus:border-[var(--brand)] focus:ring-4 focus:ring-[var(--brand)]/10" /></label>{isAsset ? <AssetPhotoField photo={photo} onPhoto={setPhoto} onPreparing={setPreparingPhoto} disabled={saving || preparingPhoto} /> : <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-[#cbd5ce] bg-[#f8faf8] p-4 hover:border-[var(--brand)]"><span className="grid size-10 place-items-center rounded-xl bg-white text-[var(--brand)] shadow-sm"><Paperclip className="size-[18px]" /></span><span className="min-w-0 flex-1"><span className="block text-xs font-bold text-[#526059]">Attach document, image or audio</span><span className="mt-0.5 block truncate text-[11px] text-[#8a958f]">{file?.name || "Ready for secure cloud storage"}</span></span><input type="file" className="sr-only" accept="image/*,audio/*,.pdf,.doc,.docx" onChange={(event) => setFile(event.target.files?.[0] ?? null)} /></label>}{error && <p role="alert" className="text-sm text-red-700">{error}</p>}<div className="flex justify-end gap-2 pt-2"><Button type="button" variant="ghost" disabled={saving || preparingPhoto} onClick={() => onOpenChange(false)}><X className="size-4" />Cancel</Button><Button type="submit" disabled={saving || preparingPhoto}><Check className="size-4" />{saving ? "Saving…" : isAsset ? "Save asset" : "Save record"}</Button></div></form></DialogContent></Dialog>;
+  return <Dialog open={open} onOpenChange={(next) => { if (!saving && !preparingPhoto) onOpenChange(next); }}><DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl"><DialogHeader title={staffAction ?? (isAsset ? "Add asset" : `New ${page.toLowerCase()} record`)} description={connectedPeople ? "Save a record in this church’s membership register. This doesn’t create a login or send an invitation." : staffAction ? "Add the details for this record." : isAsset ? "Add a photo if you have one." : "Create the record now. When Supabase is configured, data and attachments sync securely to the church workspace."} /><form onSubmit={submit} className="space-y-4"><FormField label="Name or title" value={title} onChange={setTitle} placeholder="Enter the record title" maxLength={connectedPeople ? 140 : undefined} required />{(!staffAction || showStatusField) && <div className="grid gap-4 sm:grid-cols-2">{!staffAction && <SelectField label={isAsset ? "Asset type" : "Workflow"} value={workflow} onChange={setWorkflow} options={workflows.map((item) => ({ value: item.id, label: item.label }))} />}{showStatusField && <SelectField label="Status" value={status} onChange={(value) => setStatus(value as RecordStatus)} options={statuses.map((item) => ({ value: item, label: item }))} />}</div>}<div className="grid gap-4 sm:grid-cols-2"><FormField label="Date" type="date" value={date} onChange={setDate} required /><label className="block"><span className="mb-1.5 block text-xs font-bold text-[#526059]">Church unit</span><input value={workspace} disabled className="h-11 w-full rounded-xl border border-[#d9e0db] bg-[#f1f4f1] px-3.5 text-sm text-[#7e8983]" /></label></div><label className="block"><span className="mb-1.5 block text-xs font-bold text-[#526059]">{isStaffRecord || connectedPeople ? "Details (optional)" : "Details"}</span><textarea value={detail} onChange={(event) => setDetail(event.target.value)} required={!isStaffRecord && !connectedPeople} maxLength={connectedPeople ? 700 : undefined} rows={4} placeholder={isStaffRecord ? "Add any extra notes" : "Add details needed for review and reporting"} className="w-full resize-none rounded-xl border border-[#d9e0db] bg-[#fafbfa] px-3.5 py-3 text-sm outline-none focus:border-[var(--brand)] focus:ring-4 focus:ring-[var(--brand)]/10" /></label>{isAsset ? <AssetPhotoField photo={photo} onPhoto={setPhoto} onPreparing={setPreparingPhoto} disabled={saving || preparingPhoto} /> : !connectedPeople && <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-[#cbd5ce] bg-[#f8faf8] p-4 hover:border-[var(--brand)]"><span className="grid size-10 place-items-center rounded-xl bg-white text-[var(--brand)] shadow-sm"><Paperclip className="size-[18px]" /></span><span className="min-w-0 flex-1"><span className="block text-xs font-bold text-[#526059]">Attach document, image or audio</span><span className="mt-0.5 block truncate text-[11px] text-[#8a958f]">{file?.name || "Ready for secure cloud storage"}</span></span><input type="file" className="sr-only" accept="image/*,audio/*,.pdf,.doc,.docx" onChange={(event) => setFile(event.target.files?.[0] ?? null)} /></label>}{error && <p role="alert" className="text-sm text-red-700">{error}</p>}<div className="flex justify-end gap-2 pt-2"><Button type="button" variant="ghost" disabled={saving || preparingPhoto} onClick={() => onOpenChange(false)}><X className="size-4" />Cancel</Button><Button type="submit" disabled={saving || preparingPhoto}><Check className="size-4" />{saving ? "Saving…" : isAsset ? "Save asset" : "Save record"}</Button></div></form></DialogContent></Dialog>;
 }
 
 function AuditPage({ query, setQuery, entries, workspace, generatedBy }: { query: string; setQuery: (query: string) => void; entries: AuditEntry[]; workspace: WorkspaceIdentity; generatedBy: string }) {
@@ -682,7 +743,7 @@ function FormSection({ number, title, children }: { number: string; title: strin
   return <fieldset className="rounded-2xl border border-[#dfe6e1] bg-[#fbfcfb] p-4 sm:p-5"><legend className="px-1"><span className="inline-flex items-center gap-2 text-sm font-bold text-[#25372e]"><span className="grid size-7 place-items-center rounded-lg bg-[var(--brand)] text-[11px] text-white">{number}</span>{title}</span></legend><div className="mt-2 grid gap-4">{children}</div></fieldset>;
 }
 
-function FormField({ label, value, onChange, type = "text", placeholder, required }: { label: string; value: string; onChange: (value: string) => void; type?: string; placeholder?: string; required?: boolean }) { return <label className="block"><span className="mb-1.5 block text-xs font-bold text-[#526059]">{label}{required && <span className="text-[#bd5b4b]"> *</span>}</span><input type={type} value={value} onChange={(event) => onChange(event.target.value)} required={required} placeholder={placeholder} className="h-11 w-full rounded-xl border border-[#d9e0db] bg-[#fafbfa] px-3.5 text-sm outline-none focus:border-[var(--brand)] focus:ring-4 focus:ring-[var(--brand)]/10" /></label>; }
+function FormField({ label, value, onChange, type = "text", placeholder, required, maxLength }: { label: string; value: string; onChange: (value: string) => void; type?: string; placeholder?: string; required?: boolean; maxLength?: number }) { return <label className="block"><span className="mb-1.5 block text-xs font-bold text-[#526059]">{label}{required && <span className="text-[#bd5b4b]"> *</span>}</span><input type={type} value={value} onChange={(event) => onChange(event.target.value)} required={required} placeholder={placeholder} maxLength={maxLength} className="h-11 w-full rounded-xl border border-[#d9e0db] bg-[#fafbfa] px-3.5 text-sm outline-none focus:border-[var(--brand)] focus:ring-4 focus:ring-[var(--brand)]/10" /></label>; }
 function SelectField({ label, value, onChange, options }: { label: string; value: string; onChange: (value: string) => void; options: Array<{ value: string; label: string }> }) { return <label className="block"><span className="mb-1.5 block text-xs font-bold text-[#526059]">{label}</span><div className="relative"><select value={value} onChange={(event) => onChange(event.target.value)} className="h-11 w-full appearance-none rounded-xl border border-[#d9e0db] bg-[#fafbfa] px-3.5 pr-9 text-sm text-[#34433b] outline-none focus:border-[var(--brand)] focus:ring-4 focus:ring-[var(--brand)]/10">{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select><ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-[#7d8982]" /></div></label>; }
 function StatusBadge({ status }: { status: RecordStatus }) { const positive = ["Active", "Approved"].includes(status); const warning = ["Draft", "Pending", "On leave"].includes(status); return <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-bold", positive ? "bg-[#e5f1eb] text-[#277058]" : warning ? "bg-[#f5ecd8] text-[#926b24]" : "bg-[#edf0ee] text-[#657169]")}><span className="size-1.5 rounded-full bg-current" />{status}</span>; }
 function MiniStat({ label, value, note, warning }: { label: string; value: string; note: string; warning?: boolean }) { return <div className="panel flex items-center gap-4 p-4"><span className={cn("grid size-11 shrink-0 place-items-center rounded-xl", warning ? "bg-[#f5e9dd] text-[#ac6845]" : "bg-[var(--brand-soft)] text-[var(--brand)]")}><UsersRound className="size-5" /></span><span className="min-w-0"><span className="block text-[11px] font-semibold text-[#87928b]">{label}</span><strong className="font-display text-xl text-[#213229]">{value}</strong><span className="ml-2 text-[9px] text-[#9ba49e]">{note}</span></span></div>; }
