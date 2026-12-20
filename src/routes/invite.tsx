@@ -1,3 +1,4 @@
+import { connectedDashboardUrl } from "@/lib/connected-workspace";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { AccessField, AccessLayout, accessActionClass, accessPanelClass } from "@/components/access-layout";
@@ -56,10 +57,10 @@ function AcceptInvitation() {
             method: "POST", body: { email: email.trim(), password },
           });
         }
-        await invitationApi<{ workspaceId: string }>("/api/invitations/redeem", {
+        const { workspaceId } = await invitationApi<{ workspaceId: string }>("/api/invitations/redeem", {
           method: "POST", body: { code: token },
         });
-        window.location.replace("/workspace-invitations");
+        window.location.replace(connectedDashboardUrl(workspaceId));
         return;
       }
       if (!supabase) return;

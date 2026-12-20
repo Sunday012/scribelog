@@ -21,6 +21,8 @@ import {
 } from "lucide-react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useNavigate } from "@tanstack/react-router";
+import { invitationApi, invitationWorkspaces, type InvitationUser } from "@/lib/invitation-api";
+import { connectedWorkspaceEnabled } from "@/lib/connected-workspace";
 import { WorkspaceProfileProvider } from "./workspace-church-profile";
 import { clearWorkspaceWelcome, hasWorkspaceWelcome, WorkspaceWelcome } from "./workspace-welcome";
 import { AppSidebar } from "./app-sidebar";
@@ -58,6 +60,8 @@ export function App({ requiredLevel, staffRoute = false, staffWorkflow }: {
     if (page === "Staff & roles") void navigate({ to: "/staff" });
     else if (staffRoute) void navigate({ to: "/dashboard" });
   };
+  const [verifiedUser, setVerifiedUser] = useState<string | null>(null);
+  const [accessError, setAccessError] = useState("");
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
@@ -65,7 +69,7 @@ export function App({ requiredLevel, staffRoute = false, staffWorkflow }: {
   const [dark, setDark] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const matchesRoute = !requiredLevel || parseWorkspaceLevel(workspace.level) === requiredLevel;
-  const canQuickCreate = workspace.scope !== "individual" && workspace.role !== "viewer";
+  const canQuickCreate = !connectedWorkspaceEnabled && workspace.scope !== "individual" && workspace.role !== "viewer";
   const hydrated = useSyncExternalStore(
     (onStoreChange) => useAppStore.persist.onFinishHydration(onStoreChange),
     () => useAppStore.persist.hasHydrated(),
@@ -73,7 +77,53 @@ export function App({ requiredLevel, staffRoute = false, staffWorkflow }: {
   );
 
   useEffect(() => {
-    if (!hydrated) return;
+    if (!connectedWorkspaceEnabled || !hydrated) return;
+    let active = true;
+    async function verifyAccess() {
+      setVerifiedUser(null);
+      setAccessError("");
+      try {
+        const session = await invitationApi<{ user: InvitationUser } | null>("/api/auth/get-session");
+        if (!active) return;
+        if (!session?.user) {
+          useAppStore.getState().signOut();
+          window.location.replace("/returning");
+          return;
+        }
+        const workspaces = await invitationWorkspaces(session.user);
+        if (!active) return;
+        if (!workspaces.length) {
+          useAppStore.getState().signOut();
+          window.location.replace("/login");
+          return;
+        }
+        const state = useAppStore.getState();
+        const requested = new URL(window.location.href).searchParams.get("workspace");
+        const remembered = state.authSession?.provider === "connected" && state.authSession.userId === session.user.id ? state.workspace.code : null;
+        const selected = workspaces.find((item) => item.code === requested)
+          ?? workspaces.find((item) => item.code === remembered) ?? workspaces[0];
+        const membership = { provider: "connected" as const, userId: session.user.id, email: session.user.email,
+          administrator: session.user.name, role: selected.role, workspaces };
+        if (remembered === selected.code) useAppStore.setState({ authSession: membership, workspace: selected });
+        else state.signIn(membership, selected);
+        if (requested) {
+          const currentUrl = new URL(window.location.href);
+          currentUrl.searchParams.delete("workspace");
+          window.history.replaceState(window.history.state, "", currentUrl);
+        }
+        setVerifiedUser(session.user.id);
+      } catch {
+        if (active) setAccessError("Couldn’t verify your workspace access. Refresh and try again.");
+      }
+    }
+    const checkOnReturn = (event: PageTransitionEvent) => { if (event.persisted) void verifyAccess(); };
+    window.addEventListener("pageshow", checkOnReturn);
+    void verifyAccess();
+    return () => { active = false; window.removeEventListener("pageshow", checkOnReturn); };
+  }, [hydrated]);
+
+  useEffect(() => {
+    if (connectedWorkspaceEnabled || !hydrated) return;
     if (!authSession) {
       window.location.replace(`/returning${requiredLevel ? `?level=${requiredLevel.toLowerCase()}` : ""}`);
       return;
@@ -110,8 +160,10 @@ export function App({ requiredLevel, staffRoute = false, staffWorkflow }: {
     setWelcomeOpen(Boolean(hydrated && authSession && !staffRoute && hasWorkspaceWelcome(workspace.code)));
   }, [authSession, hydrated, staffRoute, workspace.code]);
 
-  const accessReady = hydrated && authSession && matchesRoute;
-  if (!accessReady) return <div className="grid min-h-[100dvh] place-items-center bg-[#f4f6f3] text-sm font-semibold text-[#607068]">Verifying workspace access…</div>;
+  const accessReady = hydrated && authSession && (connectedWorkspaceEnabled
+    ? verifiedUser === authSession.userId && authSession.provider === "connected" && authSession.workspaces.some((item) => item.code === workspace.code)
+    : matchesRoute);
+  if (!accessReady) return <div className="grid min-h-[100dvh] place-items-center bg-[#f4f6f3] px-5 text-center text-sm font-semibold text-[#607068]" role={accessError ? "alert" : "status"}>{accessError || "Verifying workspace access…"}</div>;
 
   return (
     <WorkspaceProfileProvider key={workspace.code} workspace={workspace}>
@@ -126,7 +178,7 @@ export function App({ requiredLevel, staffRoute = false, staffWorkflow }: {
             <Search className="size-4" /><span className="flex-1 text-left">Search anything...</span><span className="flex items-center gap-0.5 rounded-md border border-[#dfe4e0] bg-white px-1.5 py-0.5 text-[10px] font-semibold"><Command className="size-2.5" />K</span>
           </button>
 
-          <DropdownMenu.Root open={notificationsOpen} onOpenChange={setNotificationsOpen}>
+          {!connectedWorkspaceEnabled && <DropdownMenu.Root open={notificationsOpen} onOpenChange={setNotificationsOpen}>
             <DropdownMenu.Trigger asChild><Button variant="ghost" size="icon" className="relative" aria-label="Open notifications"><Bell className="size-[19px]" /><span className="absolute right-2.5 top-2 size-2 rounded-full border-2 border-white bg-[#d86b51]" /></Button></DropdownMenu.Trigger>
             <DropdownMenu.Portal><DropdownMenu.Content align="end" sideOffset={8} className="z-50 w-[340px] rounded-2xl border border-[#e2e7e3] bg-white p-2 shadow-xl outline-none">
               <div className="flex items-center justify-between px-3 py-2"><span className="font-display font-semibold">Notifications</span><button className="text-xs font-semibold text-[var(--brand)]">Mark all read</button></div>
@@ -136,7 +188,7 @@ export function App({ requiredLevel, staffRoute = false, staffWorkflow }: {
                 ["Upcoming council meeting", "Tomorrow at 10:00 AM", "1d"],
               ].map(([title, detail, time], i) => <DropdownMenu.Item key={title} className="flex cursor-pointer gap-3 rounded-xl p-3 outline-none hover:bg-[#f5f7f5]"><span className={cn("mt-1.5 size-2 shrink-0 rounded-full", i < 2 ? "bg-[var(--brand)]" : "bg-[#ced5d0]")} /><span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-[#25332c]">{title}</span><span className="mt-0.5 block text-xs leading-5 text-[#748078]">{detail}</span></span><span className="text-[10px] text-[#9ca59f]">{time}</span></DropdownMenu.Item>)}
             </DropdownMenu.Content></DropdownMenu.Portal>
-          </DropdownMenu.Root>
+          </DropdownMenu.Root>}
 
           <DropdownMenu.Root>
             <DropdownMenu.Trigger asChild><Button variant="ghost" size="icon" aria-label="Change appearance"><Palette className="size-[19px]" /></Button></DropdownMenu.Trigger>
@@ -154,6 +206,7 @@ export function App({ requiredLevel, staffRoute = false, staffWorkflow }: {
         <main className="mx-auto max-w-[1520px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           {activePage === "Overview" ? <Overview onCreate={() => setCreateOpen(true)} />
             : activePage === "Settings" ? <WorkspaceSettings key={workspace.code} />
+            : connectedWorkspaceEnabled ? <section className="panel p-5 text-sm leading-6 text-[#52635a]"><h2 className="mb-1 font-display text-lg font-semibold text-[#213229]">{activePage}</h2><p>Records for this section aren’t connected to the staging database yet.</p></section>
             : <ModulePage key={`${activePage}-${workspace.code}-${staffWorkflow ?? ""}`} page={activePage} staffWorkflow={staffWorkflow} />}
         </main>
       </div>
@@ -165,7 +218,7 @@ export function App({ requiredLevel, staffRoute = false, staffWorkflow }: {
         setWelcomeOpen(false);
       }} />}
       <SearchDialog navigation={workspaceNavigation} open={searchOpen} onOpenChange={setSearchOpen} inputRef={searchRef} onSelect={(page) => { selectPage(page); setSearchOpen(false); }} />
-      <CreateDialog key={activePage} open={createOpen} onOpenChange={setCreateOpen} activePage={activePage} onOrganisation={() => { setCreateOpen(false); selectPage("Organisation"); }} />
+      {!connectedWorkspaceEnabled && <CreateDialog key={activePage} open={createOpen} onOpenChange={setCreateOpen} activePage={activePage} onOrganisation={() => { setCreateOpen(false); selectPage("Organisation"); }} />}
     </div>
     </WorkspaceProfileProvider>
   );

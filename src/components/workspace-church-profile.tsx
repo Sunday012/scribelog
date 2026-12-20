@@ -16,7 +16,8 @@ type ProfileState =
 
 function useLoadWorkspaceProfile(workspace: WorkspaceIdentity) {
   const preview = workspace.code.startsWith("preview-");
-  const cloud = !preview && isSupabaseConfigured;
+  const connected = useAppStore((state) => state.authSession?.provider === "connected");
+  const cloud = !preview && (isSupabaseConfigured || connected);
   const local = useAppStore((state) => state.previewChurchProfiles[workspace.code]);
   const setLocal = useAppStore((state) => state.setPreviewChurchProfile);
   const [remote, setRemote] = useState<ProfileState>({ status: "loading" });

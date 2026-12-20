@@ -4,6 +4,7 @@ import { persist } from "zustand/middleware";
 import { defaultHierarchyLevels, workspaces, type HierarchyLevel, type WorkspaceIdentity } from "@/lib/data";
 import { seedAuditEntries, seedModuleRecords, type AuditEntry, type ModuleRecord } from "@/lib/workflows";
 import { syncModuleRecord, syncRecordStatus } from "@/lib/supabase";
+import { connectedWorkspaceEnabled } from "@/lib/connected-workspace";
 import type { ChurchProfile } from "@/lib/church-profile";
 
 export type Accent = "forest" | "indigo" | "terracotta" | "plum";
@@ -14,6 +15,7 @@ interface AppState {
   workspace: WorkspaceIdentity;
   authSession: {
     userId: string;
+    provider?: "connected";
     email: string;
     administrator: string;
     role: string;
@@ -46,8 +48,8 @@ export const useAppStore = create<AppState>()(
       workspace: workspaces[0],
       authSession: null,
       sidebarOpen: false,
-      moduleRecords: seedModuleRecords,
-      auditEntries: seedAuditEntries,
+      moduleRecords: connectedWorkspaceEnabled ? [] : seedModuleRecords,
+      auditEntries: connectedWorkspaceEnabled ? [] : seedAuditEntries,
       hierarchyLevels: defaultHierarchyLevels,
       workspaceHierarchies: {},
       previewChurchProfiles: {},
@@ -61,6 +63,7 @@ export const useAppStore = create<AppState>()(
       signOut: () => set({ authSession: null, workspace: workspaces[0], activePage: "Overview", hierarchyLevels: defaultHierarchyLevels }),
       setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
       addModuleRecord: async (record, recordDraft) => {
+        if (connectedWorkspaceEnabled) throw new Error("Church records aren’t connected to staging yet.");
         const sequence = Date.now().toString().slice(-6);
         const { workspace, authSession } = get();
         if (recordDraft && recordDraft.workspaceCode !== workspace.code) {
@@ -92,6 +95,7 @@ export const useAppStore = create<AppState>()(
         return created;
       },
       updateStaffAppointment: async (record, values) => {
+        if (connectedWorkspaceEnabled) throw new Error("Appointments aren’t connected to staging yet.");
         const { workspace } = get();
         const local = workspace.code.startsWith("preview-");
         if (record.workspaceCode !== workspace.code || record.page !== "Staff & roles" || !appointmentPersonId(record)
@@ -103,6 +107,7 @@ export const useAppStore = create<AppState>()(
         set((state) => ({ moduleRecords: [updated, ...state.moduleRecords.filter((item) => item.id !== updated.id)] }));
       },
       updateRecordStatus: (id, status) => {
+        if (connectedWorkspaceEnabled) return;
         set((state) => {
         const target = state.moduleRecords.find((record) => record.id === id);
         if (!target) return state;
@@ -126,6 +131,6 @@ export const useAppStore = create<AppState>()(
         ...(state.workspace.code === workspaceCode ? { hierarchyLevels: levels } : {}),
       })),
     }),
-    { name: "scribe-log-preferences", partialize: ({ activePage, accent, workspace, authSession, moduleRecords, auditEntries, hierarchyLevels, workspaceHierarchies, previewChurchProfiles }) => ({ activePage, accent, workspace, authSession, moduleRecords, auditEntries, hierarchyLevels, workspaceHierarchies, previewChurchProfiles }) },
+    { name: connectedWorkspaceEnabled ? "scribe-log-staging-preferences" : "scribe-log-preferences", partialize: ({ activePage, accent, workspace, authSession, moduleRecords, auditEntries, hierarchyLevels, workspaceHierarchies, previewChurchProfiles }) => ({ activePage, accent, workspace, authSession, moduleRecords, auditEntries, hierarchyLevels, workspaceHierarchies, previewChurchProfiles }) },
   ),
 );

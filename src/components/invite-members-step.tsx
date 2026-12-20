@@ -110,7 +110,7 @@ export function InviteMembersStep({ workspace, preview, connected = false, onDon
             </div>)}
             {error && <p role="alert" className="rounded-lg bg-[#592b26] p-3 text-sm text-[#ffe3da]">{error}</p>}
             <p role="status" className="text-sm text-[#dce5dd]">{notice}</p>
-            <button type="button" className={accessActionClass} onClick={onDone}>{connected ? "Continue to your workspaces" : "Continue to dashboard"}</button>
+            <button type="button" className={accessActionClass} onClick={onDone}>Continue to dashboard</button>
           </div>
         ) : (
           <form className="space-y-4 p-5 sm:p-8" onSubmit={create}>

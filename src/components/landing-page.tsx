@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { ScribeMark } from "./brand-mark";
 import { cn } from "@/lib/utils";
+import { connectedWorkspaceEnabled } from "@/lib/connected-workspace";
 import { supabase } from "@/lib/supabase";
 import { useAppStore } from "@/store/app-store";
 
@@ -79,7 +80,7 @@ function Reveal({ children, delay = 0, className }: { children: ReactNode; delay
 
 /* ------------------------------------------------------------------- page */
 
-type WorkspaceDestination = "/workspace-invitations" | "/dashboard" | null;
+type WorkspaceDestination = "/workspace-invitations" | "/dashboard" | "/login" | null;
 
 export function LandingPage() {
   const destination = useWorkspaceDestination();
@@ -128,7 +129,16 @@ function useWorkspaceDestination() {
         });
         const session = response.ok ? await response.json() : null;
         if (!request.signal.aborted && typeof session?.user?.id === "string" && session.user.id) {
-          setDestination("/workspace-invitations");
+          if (!connectedWorkspaceEnabled) { setDestination("/workspace-invitations"); return; }
+          const result = await fetch("/api/workspaces", {
+            credentials: "same-origin", cache: "no-store",
+            signal: AbortSignal.any([request.signal, AbortSignal.timeout(5000)]),
+          });
+          const membership = result.ok ? await result.json() : null;
+          if (!request.signal.aborted && Array.isArray(membership?.workspaces)) {
+            setDestination(membership.workspaces.length ? "/dashboard" : "/login");
+          }
+          return;
           return;
         }
       } catch { /* Guests still get the public navigation if auth is unavailable. */ }

@@ -32,6 +32,7 @@ export async function invitationWorkspaces(user: InvitationUser): Promise<Worksp
   const { workspaces } = await invitationApi<{ workspaces: WorkspaceRow[] }>("/api/workspaces");
   return workspaces.map((row) => ({
     code: row.id, name: row.name, level: row.tier, parentCode: row.parent_id, role: row.role,
+    scope: row.parent_id ? "congregation" : "headquarters",
     administrator: user.name, email: user.email,
   }));
 }

@@ -56,7 +56,7 @@ export function LoginPage() {
     const session = await invitationApi<{ user: InvitationUser } | null>("/api/auth/get-session");
     if (!session?.user) throw new Error("Could not open your staging session. Sign in again.");
     setWelcomeName(workspaceFirstName(session.user.name));
-    window.setTimeout(() => window.location.replace("/workspace-invitations"), 900);
+    window.setTimeout(() => window.location.replace("/dashboard"), 900);
   }
 
   async function openWorkspace(user: { id: string; email?: string } | null | undefined) {

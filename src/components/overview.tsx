@@ -44,6 +44,7 @@ function overviewFor(level: string) {
 function ChurchWorkspaceOverview({ onCreate }: { onCreate: () => void }) {
   const { workspace, authSession, setActivePage } = useAppStore();
   const preview = workspace.code.startsWith("preview-");
+  const connected = authSession?.provider === "connected";
   const scope = workspace.scope ?? "headquarters";
   const scopeLabels = { headquarters: "Main workspace", oversight: "Oversight workspace", congregation: "Local church workspace", individual: "Individual workspace" };
 
@@ -51,10 +52,10 @@ function ChurchWorkspaceOverview({ onCreate }: { onCreate: () => void }) {
     <div className="space-y-6">
       <section className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="mb-2 text-sm font-semibold text-[var(--brand)]">{preview ? "Local preview" : `${workspace.level} · ${scopeLabels[scope]}`}</p>
+          <p className="mb-2 text-sm font-semibold text-[var(--brand)]">{preview ? "Local preview" : connected ? workspaceLevelLabel(workspace.level) : `${workspace.level} · ${scopeLabels[scope]}`}</p>
           <h2 className="font-display text-2xl font-semibold tracking-tight text-[#16271f]">Welcome, {authSession?.administrator ?? "Administrator"}.</h2>
         </div>
-        {scope !== "individual" && workspace.role !== "viewer" && <Button variant="outline" onClick={onCreate}><Plus className="size-4" />Quick add</Button>}
+        {!connected && scope !== "individual" && workspace.role !== "viewer" && <Button variant="outline" onClick={onCreate}><Plus className="size-4" />Quick add</Button>}
       </section>
 
       <ChurchSummary workspace={workspace} />
@@ -74,7 +75,7 @@ function ChurchWorkspaceOverview({ onCreate }: { onCreate: () => void }) {
         <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-[var(--brand)]" />
       </button>
 
-      <OverviewCards onCreate={onCreate} />
+      <OverviewCards onCreate={connected ? undefined : onCreate} />
     </div>
   );
 }

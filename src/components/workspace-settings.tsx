@@ -6,12 +6,51 @@ import { invitationApi } from "@/lib/invitation-api";
 import { getAuthenticatedWorkspaces, supabase } from "@/lib/supabase";
 import { useAppStore } from "@/store/app-store";
 import { InvitationHistory } from "./invitation-history";
+import { GeneralInformation } from "./workspace-church-profile";
 import { Button } from "./ui/button";
 
 type Invitation = { email: string | null; code: string; link: string; workspace: string };
 const fieldClass = "mt-1 block h-11 w-full rounded-lg border border-[#dbe3dd] bg-white px-3 text-sm focus-visible:outline-[var(--brand)]";
 
 export function WorkspaceSettings() {
+  if (import.meta.env.VITE_SCRIBELOG_CONNECTED_ONBOARDING === "true") return <ConnectedWorkspaceSettings />;
+  return <LegacyWorkspaceSettings />;
+}
+
+function ConnectedWorkspaceSettings() {
+  const { authSession, workspace } = useAppStore();
+  const membership = authSession?.provider === "connected"
+    ? authSession.workspaces.find(({ code }) => code === workspace.code)
+    : undefined;
+  return <div className="space-y-6">
+    <div>
+      <h2 className="font-display text-2xl font-semibold text-[#17271f]">Workspace settings</h2>
+      <p className="mt-1 text-sm text-[#65736b]">Manage invitations for {membership?.name ?? "this workspace"}.</p>
+    </div>
+    {membership
+      ? <>
+        <GeneralInformation key={`profile:${membership.code}`} workspace={membership} />
+        <ConnectedInvitationPanel key={membership.code} workspace={membership} />
+      </>
+      : <p role="status" className="panel p-5 text-sm text-[#52635a]">Sign in and select a workspace to view its settings.</p>}
+  </div>;
+}
+
+function ConnectedInvitationPanel({ workspace }: { workspace: WorkspaceIdentity }) {
+  const [version, setVersion] = useState(0);
+  if (workspace.role !== "owner" || workspace.scope === "individual") return <section className="panel space-y-2 p-5 sm:p-6">
+    <h3 className="font-semibold">Invitations</h3>
+    <p className="text-sm text-[#65736b]">{workspace.scope === "individual"
+      ? "Invitations are not available in individual workspaces."
+      : "Only the workspace owner can create, view, or revoke invitations."}</p>
+  </section>;
+  return <>
+    <InviteForm connected lockToWorkspace targets={[workspace]} tiers={[]} preview={false} onCreated={() => setVersion((current) => current + 1)} />
+    <InvitationHistory key={version} connected targets={[workspace]} initialWorkspace={workspace.code} />
+  </>;
+}
+
+function LegacyWorkspaceSettings() {
   const { authSession, workspace, hierarchyLevels, setActivePage } = useAppStore();
   const preview = !supabase || workspace.code.startsWith("preview-");
   const [levels, setLevels] = useState<HierarchyLevel[] | null>(preview ? hierarchyLevels : null);
@@ -113,7 +152,7 @@ function CreateUnitForm({ levels, parentCode }: { levels: HierarchyLevel[]; pare
   </form>;
 }
 
-export function InviteForm({ targets, tiers, preview, onCreated, connected = false }: { targets: WorkspaceIdentity[]; tiers: string[]; preview: boolean; onCreated: (workspace: string) => void; connected?: boolean }) {
+export function InviteForm({ targets, tiers, preview, onCreated, connected = false, lockToWorkspace = false }: { targets: WorkspaceIdentity[]; tiers: string[]; preview: boolean; onCreated: (workspace: string) => void; connected?: boolean; lockToWorkspace?: boolean }) {
   const [method, setMethod] = useState("email");
   const codeOnly = method === "code";
   const [tier, setTier] = useState("");
@@ -126,7 +165,7 @@ export function InviteForm({ targets, tiers, preview, onCreated, connected = fal
   const [failed, setFailed] = useState(false);
   const tierOptions = [...new Set([...tiers, ...targets.map(({ level }) => level)].map(workspaceLevelLabel))];
   const matchingTargets = targets.filter(({ level }) => workspaceLevelLabel(level) === tier);
-  const selectedTarget = matchingTargets.find(({ code }) => code === target);
+  const selectedTarget = lockToWorkspace ? (targets.length === 1 ? targets[0] : undefined) : matchingTargets.find(({ code }) => code === target);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -170,10 +209,11 @@ export function InviteForm({ targets, tiers, preview, onCreated, connected = fal
   return <section className="panel space-y-4 p-5 sm:p-6">
     <div>
       <h3 className="flex items-center gap-2 font-semibold"><UserPlus className="size-4 text-[var(--brand)]" />Invite someone</h3>
-      <p className="mt-1 text-sm text-[#65736b]">Choose a tier, then the workspace they should join. Each invitation is single use and expires after seven days.</p>
+      <p className="mt-1 text-sm text-[#65736b]">{lockToWorkspace ? `Invite people to ${selectedTarget?.name ?? "this workspace"}.` : "Choose a tier, then the workspace they should join."} Each invitation is single use and expires after seven days.</p>
     </div>
     <form onSubmit={submit}>
       <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2 lg:gap-x-6">
+        {!lockToWorkspace && <>
         <div className="text-sm font-medium"><label htmlFor="invitation-tier">Tier</label><select id="invitation-tier" className={fieldClass} required value={tier} onChange={(event) => { setTier(event.target.value); setTarget(""); setInvite(null); setMessage(""); }}>
           <option value="">Choose a tier</option>
           {tierOptions.map((item) => <option key={item}>{item}</option>)}
@@ -183,6 +223,7 @@ export function InviteForm({ targets, tiers, preview, onCreated, connected = fal
           {matchingTargets.map((item) => <option value={item.code} key={item.code}>{item.name}</option>)}
         </select></div>
         {tier && matchingTargets.length === 0 && <p role="status" className="text-sm text-[#65736b] sm:col-span-2">{preview ? "This tier has no units in your preview workspace." : "There are no workspaces you can invite to at this tier. Create a unit workspace first."}</p>}
+        </>}
         <div className="text-sm font-medium"><label htmlFor="invitation-method">Invitation method</label>
           <select id="invitation-method" className={fieldClass} value={method} onChange={(event) => { setMethod(event.target.value); setInvite(null); setMessage(""); }}>
             <option value="email">Email invitation</option>

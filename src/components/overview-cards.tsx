@@ -21,7 +21,7 @@ const quickLinks = [
 
 const actionClass = "inline-flex items-center gap-1 text-left text-xs font-semibold text-[var(--brand)] hover:underline";
 
-export function OverviewCards({ onCreate }: { onCreate: () => void }) {
+export function OverviewCards({ onCreate }: { onCreate?: () => void }) {
   const { workspace, authSession, moduleRecords, setActivePage } = useAppStore();
   const [remote, setRemote] = useState<{ records: ModuleRecord[]; failed?: boolean }>();
   const allowedPages = new Set(navigationFor(workspace).flatMap(({ items }) => items.map(({ label }) => label)));
@@ -88,7 +88,7 @@ export function OverviewCards({ onCreate }: { onCreate: () => void }) {
       </div>
 
       {!individual && <div className="grid min-w-0 items-start gap-5 sm:col-span-2 sm:grid-cols-2 xl:col-span-1 xl:grid-cols-1">
-        <Card title="Quick logs" action={workspace.role !== "viewer" && <button type="button" className={actionClass} onClick={onCreate}><Plus className="size-3.5" aria-hidden />Quick add</button>}>
+        <Card title="Quick logs" action={onCreate && workspace.role !== "viewer" && <button type="button" className={actionClass} onClick={onCreate}><Plus className="size-3.5" aria-hidden />Quick add</button>}>
           <div className="grid grid-cols-2 gap-2.5">
             {quickLinks.filter(({ page }) => allowedPages.has(page)).map(({ label, detail, icon: Icon, page }, index) => (
               <button type="button" key={label} onClick={() => setActivePage(page)} className={cn(

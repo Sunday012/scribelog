@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { ArrowRight, Building2, CheckCircle2, CircleAlert, KeyRound, LogOut } from "lucide-react";
 import { ScribeMark } from "@/components/brand-mark";
+import { AccessTransition } from "@/components/access-transition";
 import { workspaceLevelLabel } from "@/lib/display-labels";
 import { AccessField, AccessLayout, accessActionClass, accessPanelClass } from "@/components/access-layout";
 import { InvitationHistory } from "@/components/invitation-history";
@@ -13,11 +14,25 @@ import type { WorkspaceIdentity } from "@/lib/data";
 import { invitationApi, invitationWorkspaces, type InvitationUser } from "@/lib/invitation-api";
 
 export const Route = createFileRoute("/workspace-invitations")({
-  component: WorkspaceInvitations,
+  component: WorkspaceAccessRoute,
   head: () => ({ meta: [{ title: "Workspace invitations — Scribe Log" }, { name: "robots", content: "noindex" }] }),
 });
 
 const connectedOnboarding = import.meta.env.VITE_SCRIBELOG_CONNECTED_ONBOARDING === "true";
+
+function WorkspaceAccessRoute() {
+  return connectedOnboarding ? <LegacyWorkspaceRedirect /> : <WorkspaceInvitations />;
+}
+
+function LegacyWorkspaceRedirect() {
+  useEffect(() => {
+    const invitation = new URLSearchParams(window.location.hash.slice(1)).get("invitation");
+    window.location.replace(invitation && /^[a-f0-9]{64}$/i.test(invitation)
+      ? "/invite#" + new URLSearchParams({ invitation })
+      : "/dashboard");
+  }, []);
+  return <AccessTransition message="Opening your workspace…" />;
+}
 
 type Session = { user: InvitationUser; workspaces: WorkspaceIdentity[] };
 

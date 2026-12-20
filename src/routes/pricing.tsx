@@ -2,6 +2,7 @@ import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check, Church, UsersRound } from "lucide-react";
 import { ScribeMark } from "@/components/brand-mark";
+import { connectedDashboardUrl } from "@/lib/connected-workspace";
 import { invitationApi, type InvitationUser } from "@/lib/invitation-api";
 
 const sandboxPricing = import.meta.env.VITE_SCRIBELOG_CONNECTED_ONBOARDING === "true";
@@ -48,7 +49,7 @@ function PricingPage() {
       if (!config.enabled) throw new Error("Sandbox checkout is only available to the verified staging test account.");
       if (!config.codeOnboarding) throw new Error("The staging backend update isn’t deployed yet. Check back after it’s deployed.");
       const result = await invitationApi<{ checkoutUrl?: string; paymentReady?: boolean; workspaceId?: string }>("/api/activation/sandbox/onboarding/start", { method: "POST", body: {} });
-      if (result.workspaceId) { window.location.assign("/workspace-invitations"); return; }
+      if (result.workspaceId) { window.location.assign(connectedDashboardUrl(result.workspaceId)); return; }
       if (result.paymentReady) { window.location.assign("/login?sandbox_return=1"); return; }
       if (!result.checkoutUrl) throw new Error("Couldn’t open sandbox checkout. Try again.");
       const url = new URL(result.checkoutUrl);

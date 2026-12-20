@@ -5,6 +5,7 @@ import type { WorkspaceIdentity } from "@/lib/data";
 import { activateChurch, registerWorkspaceOwner, verifyPaidCode } from "@/lib/onboarding";
 import { isSupabaseConfigured, signInWithSupabase, supabase } from "@/lib/supabase";
 import { invitationApi, invitationWorkspaces, type InvitationUser } from "@/lib/invitation-api";
+import { connectedDashboardUrl } from "@/lib/connected-workspace";
 import { useAppStore } from "@/store/app-store";
 import { ChurchProfileStep } from "./church-profile-step";
 import { markWorkspaceWelcome } from "./workspace-welcome";
@@ -71,13 +72,14 @@ export function OnboardingPage() {
         try {
           const result = await invitationApi<{ code?: string; workspaceId?: string }>(onboardingApi + "/code", { method: "POST", body: {} });
           if (!active) return;
-          if (result.workspaceId) { window.location.replace("/workspace-invitations"); return; }
+          if (result.workspaceId) { window.location.replace(connectedDashboardUrl(result.workspaceId)); return; }
           if (!result.code) throw new Error("Couldn’t load your activation code. Try again.");
           setCode(result.code);
           setNotice("Payment verified. Select Verify code to continue.");
           setCheckoutReturned(false);
           const url = new URL(window.location.href);
           url.searchParams.delete("sandbox_return");
+          url.searchParams.delete("checkout_id");
           window.history.replaceState(window.history.state, "", url);
         } catch (failure) {
           if (active) setError(failure instanceof Error ? failure.message : "Couldn’t check your sandbox payment.");
@@ -104,7 +106,7 @@ export function OnboardingPage() {
       const workspace = (await invitationWorkspaces(connectedUser)).find((item) => item.code === workspaceId);
       if (!workspace) throw new Error("Church created, but we couldn’t load it. Try again without paying again.");
       setCode("");
-      setFinishStep("invite");
+      setFinishStep("profile");
       setCreatedChurch(workspace);
     } else if (preview) {
       const id = `preview-${crypto.randomUUID()}`;
@@ -132,7 +134,7 @@ export function OnboardingPage() {
     try {
       if (mode === "start") {
         const result = await invitationApi<{ checkoutUrl?: string; paymentReady?: boolean; workspaceId?: string }>(onboardingApi + "/start", { method: "POST", body: {} });
-        if (result.workspaceId) { window.location.assign("/workspace-invitations"); return; }
+        if (result.workspaceId) { window.location.assign(connectedDashboardUrl(result.workspaceId)); return; }
         if (result.checkoutUrl) {
           const url = new URL(result.checkoutUrl);
           if (url.origin !== "https://sandbox-checkout.bachs.io" || url.username || url.password) {
@@ -144,13 +146,14 @@ export function OnboardingPage() {
         if (!result.paymentReady) throw new Error("Couldn’t open sandbox checkout. Try again.");
       }
       const result = await invitationApi<{ code?: string; workspaceId?: string }>(onboardingApi + "/code", { method: "POST", body: {} });
-      if (result.workspaceId) { window.location.assign("/workspace-invitations"); return; }
+      if (result.workspaceId) { window.location.assign(connectedDashboardUrl(result.workspaceId)); return; }
       if (!result.code) throw new Error("Couldn’t load your activation code. Try again.");
       setCode(result.code);
       setNotice("Payment verified. Your activation code is filled in below. Select Verify code to continue.");
       setCheckoutReturned(false);
       const url = new URL(window.location.href);
       url.searchParams.delete("sandbox_return");
+      url.searchParams.delete("checkout_id");
       window.history.replaceState(window.history.state, "", url);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Couldn’t check your sandbox payment.");
@@ -276,7 +279,8 @@ export function OnboardingPage() {
     if (finishStep === "invite") return <InviteMembersStep workspace={createdChurch} preview={preview} connected={connected && !preview} onDone={() => {
       setFinishStep("welcome");
       if (connected && !preview) {
-        window.setTimeout(() => window.location.replace("/workspace-invitations"), 900);
+        markWorkspaceWelcome(createdChurch.code);
+        window.setTimeout(() => window.location.replace(connectedDashboardUrl(createdChurch.code)), 900);
       } else {
         markWorkspaceWelcome(createdChurch.code);
         enterDashboard();

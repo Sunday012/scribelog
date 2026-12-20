@@ -7,6 +7,8 @@ import { useAppStore } from "@/store/app-store";
 import { Button } from "./ui/button";
 import { ScribeMark } from "./brand-mark";
 import { useWorkspaceProfile } from "./workspace-church-profile";
+import { invitationApi } from "@/lib/invitation-api";
+import { connectedDashboardUrl } from "@/lib/connected-workspace";
 import { signOutFromSupabase } from "@/lib/supabase";
 
 import { workspaceLevelLabel } from "@/lib/display-labels";
@@ -15,13 +17,19 @@ export function AppSidebar({ open, onClose, activePage, onSelect }: { open: bool
   const { workspace, authSession, setWorkspace, signOut } = useAppStore();
   const { state: churchProfile } = useWorkspaceProfile();
   const logo = churchProfile.status === "ready" ? churchProfile.profile?.logoDataUrl : null;
-  const navigation = navigationFor(workspace);
+  const navigation = navigationFor(workspace).map((group) => authSession?.provider === "connected" ? { ...group, items: group.items.map((item) => ({ ...item, count: undefined })) } : group);
   const levelLabel = workspaceLevelLabel(workspace.level);
   const accessibleWorkspaces = authSession?.workspaces ?? [];
+  const [logoutError, setLogoutError] = useState("");
   const logOut = async () => {
-    await signOutFromSupabase();
-    signOut();
-    window.location.assign("/returning");
+    try {
+      if (authSession?.provider === "connected") await invitationApi("/api/auth/sign-out", { method: "POST", body: {} });
+      else await signOutFromSupabase();
+      signOut();
+      window.location.replace("/returning");
+    } catch {
+      setLogoutError("Couldn’t sign out. Try again.");
+    }
   };
   return <>
     {open && <button className="fixed inset-0 z-40 bg-[var(--sidebar-scrim)] backdrop-blur-sm lg:hidden" onClick={onClose} aria-label="Close navigation" />}
@@ -37,7 +45,7 @@ export function AppSidebar({ open, onClose, activePage, onSelect }: { open: bool
             <div className="px-2.5 pb-2 pt-1 text-[10px] font-bold uppercase tracking-[0.12em] text-[#98a19b]">Switch workspace</div>
             {accessibleWorkspaces.map((item) => {
               const itemLabel = workspaceLevelLabel(item.level);
-              return <DropdownMenu.Item key={item.code} onSelect={() => { setWorkspace(item); window.location.assign("/dashboard"); }} className="flex cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 outline-none hover:bg-[#f1f5f2]"><WorkspaceBadge key={workspace.code === item.code ? logo : undefined} logo={workspace.code === item.code ? logo : null} label={itemLabel} compact /><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{item.name}</span><span className="block text-[10px] text-[#88938c]">{itemLabel}</span></span>{workspace.code === item.code && <span className="size-1.5 rounded-full bg-[var(--brand)]" />}</DropdownMenu.Item>;
+              return <DropdownMenu.Item key={item.code} onSelect={() => { if (authSession?.provider === "connected") window.location.assign(connectedDashboardUrl(item.code)); else { setWorkspace(item); window.location.assign("/dashboard"); } }} className="flex cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 outline-none hover:bg-[#f1f5f2]"><WorkspaceBadge key={workspace.code === item.code ? logo : undefined} logo={workspace.code === item.code ? logo : null} label={itemLabel} compact /><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{item.name}</span><span className="block text-[10px] text-[#88938c]">{itemLabel}</span></span>{workspace.code === item.code && <span className="size-1.5 rounded-full bg-[var(--brand)]" />}</DropdownMenu.Item>;
             })}
             {accessibleWorkspaces.length === 1 && <div className="px-2.5 py-2 text-[11px] leading-4 text-[#8a958e]">Your account is restricted to this church workspace.</div>}
           </DropdownMenu.Content></DropdownMenu.Portal>
@@ -51,6 +59,7 @@ export function AppSidebar({ open, onClose, activePage, onSelect }: { open: bool
       </nav>
 
       <div className="border-t border-white/10 p-3">
+        {logoutError && <p role="alert" className="px-1 text-xs text-[#ffdcd3]">{logoutError}</p>}
         <div className="flex items-center gap-1 rounded-xl p-1 transition hover:bg-white/[0.07]"><button className="flex min-w-0 flex-1 items-center gap-3 p-1 text-left"><span className="grid size-9 place-items-center rounded-full bg-[#e0b864] text-xs font-bold text-[#173f35]">{(authSession?.administrator ?? "User").split(" ").map((part) => part[0]).slice(0, 2).join("")}</span><span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold">{authSession?.administrator}</span><span className="block truncate text-[10px] text-white/45">{authSession?.role === "Headquarters administrator" ? "Main branch administrator" : authSession?.role}</span></span><ChevronDown className="size-4 text-white/40" /></button><button onClick={logOut} aria-label="Sign out" className="grid size-9 shrink-0 place-items-center rounded-lg text-white/45 transition hover:bg-white/10 hover:text-white"><LogOut className="size-4" /></button></div>
       </div>
     </aside>

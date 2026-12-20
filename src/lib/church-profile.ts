@@ -1,3 +1,5 @@
+import { connectedWorkspaceEnabled } from "./connected-workspace";
+import { invitationApi } from "./invitation-api";
 import { supabase } from "./supabase";
 
 export interface ChurchProfile {
@@ -9,6 +11,10 @@ export interface ChurchProfile {
 }
 
 export async function saveChurchProfile(workspaceCode: string, profile: ChurchProfile) {
+  if (connectedWorkspaceEnabled) {
+    await invitationApi<{ profile: ChurchProfile }>(`/api/workspaces/${encodeURIComponent(workspaceCode)}/profile`, { method: "POST", body: profile });
+    return;
+  }
   if (!supabase) throw new Error("The workspace service is unavailable.");
   const { error } = await supabase.from("church_profiles").upsert({
     workspace_code: workspaceCode,
@@ -22,6 +28,10 @@ export async function saveChurchProfile(workspaceCode: string, profile: ChurchPr
 }
 
 export async function loadChurchProfile(workspaceCode: string): Promise<ChurchProfile | null> {
+  if (connectedWorkspaceEnabled) {
+    const result = await invitationApi<{ profile: ChurchProfile | null }>(`/api/workspaces/${encodeURIComponent(workspaceCode)}/profile`);
+    return result.profile;
+  }
   if (!supabase) return null;
   const { data, error } = await supabase.from("church_profiles")
     .select("contact_email, phone, address, website, logo_data_url")
