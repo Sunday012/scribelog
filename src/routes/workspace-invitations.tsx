@@ -17,6 +17,8 @@ export const Route = createFileRoute("/workspace-invitations")({
   head: () => ({ meta: [{ title: "Workspace invitations — Scribe Log" }, { name: "robots", content: "noindex" }] }),
 });
 
+const connectedOnboarding = import.meta.env.VITE_SCRIBELOG_CONNECTED_ONBOARDING === "true";
+
 type Session = { user: InvitationUser; workspaces: WorkspaceIdentity[] };
 
 async function readSession(): Promise<Session | null> {
@@ -99,7 +101,7 @@ function WorkspaceInvitations() {
   return <div className="min-h-screen bg-[#f3f6f2] text-[#17271f]">
     <header className="border-b border-[#dfe6e0] bg-[#fcfdfb]">
       <div className="mx-auto flex min-h-[72px] max-w-6xl items-center justify-between gap-3 px-4 sm:px-8">
-        <Link to="/dashboard" className="inline-flex shrink-0 items-center gap-2 rounded-lg text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#24614e]">
+        <Link to={connectedOnboarding ? "/" : "/dashboard"} className="inline-flex shrink-0 items-center gap-2 rounded-lg text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#24614e]">
           <span className="grid size-9 place-items-center rounded-[11px] bg-[#163d33]"><ScribeMark inverse className="size-6" /></span>
           Scribe Log
         </Link>
@@ -132,13 +134,13 @@ function WorkspaceInvitations() {
         </div>
       </section>
 
-      <SandboxActivation onActivated={async (id) => {
+      {!connectedOnboarding && <SandboxActivation onActivated={async (id) => {
         const workspaces = await invitationWorkspaces(session.user);
         if (!workspaces.some((workspace) => workspace.code === id)) {
           throw new Error("Could not load the test workspace. Try verifying again.");
         }
         setSession({ user: session.user, workspaces });
-      }} />
+      }} />}
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] lg:gap-6">
         <section aria-labelledby="join-workspace-heading" className="panel min-w-0 p-5 sm:p-6">
@@ -151,7 +153,7 @@ function WorkspaceInvitations() {
               <p id="invitation-code-hint" className="mt-1 text-sm leading-5 text-[#53655b]">Paste the code shared by a workspace owner.</p>
             </div>
           </div>
-          <form className="space-y-4" onSubmit={redeem}>
+          {connectedOnboarding ? <Link to="/invite" className="inline-flex rounded-lg bg-[#21624f] px-4 py-2.5 font-medium text-white hover:bg-[#184e3e]">Enter invitation code</Link> : <form className="space-y-4" onSubmit={redeem}>
             <label className="block text-sm font-medium" htmlFor="connected-invitation-code">Invitation code</label>
             <input id="connected-invitation-code" aria-describedby="invitation-code-hint" autoComplete="off" autoCapitalize="none" spellCheck={false}
               className="!mt-2 block h-12 w-full min-w-0 rounded-xl border border-[#cbd8cf] bg-[#f9fbf8] px-3.5 text-base placeholder:text-sm placeholder:text-[#68796e] focus-visible:border-[#317560] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#317560]"
@@ -159,7 +161,7 @@ function WorkspaceInvitations() {
             <Button type="submit" className="h-11 w-full justify-center bg-[#21624f] hover:bg-[#184e3e]" disabled={busy || signingOut || !code.trim()}>
               {busy ? "Joining…" : "Redeem code"} <ArrowRight aria-hidden="true" className="size-4" />
             </Button>
-          </form>
+          </form>}
           {joined && <p role="status" className="mt-4 flex items-start gap-2 rounded-xl border border-[#cee3d5] bg-[#eef7ef] px-3.5 py-3 text-sm font-medium text-[#235743]"><CheckCircle2 aria-hidden="true" className="mt-0.5 size-4 shrink-0" /><span className="break-words">Joined {joined}.</span></p>}
           {error && <p role="alert" className="mt-4 flex items-start gap-2 rounded-xl border border-[#e6c3ba] bg-[#fcf0ec] px-3.5 py-3 text-sm text-[#852b24]"><CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" /><span>{error}</span></p>}
         </section>

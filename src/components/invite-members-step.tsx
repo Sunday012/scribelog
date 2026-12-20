@@ -2,13 +2,14 @@ import { useState, type FormEvent } from "react";
 import { Copy, Plus, Trash2, UsersRound } from "lucide-react";
 import { AccessLayout, accessActionClass, accessPanelClass } from "./access-layout";
 import type { WorkspaceIdentity } from "@/lib/data";
+import { invitationApi } from "@/lib/invitation-api";
 import { supabase } from "@/lib/supabase";
 
 type Row = { id: number; email: string; role: "viewer" | "admin" };
 type Invitation = { email: string; token: string };
 
-export function InviteMembersStep({ workspace, preview, onDone }: {
-  workspace: WorkspaceIdentity; preview: boolean; onDone: () => void;
+export function InviteMembersStep({ workspace, preview, connected = false, onDone }: {
+  workspace: WorkspaceIdentity; preview: boolean; connected?: boolean; onDone: () => void;
 }) {
   const [rows, setRows] = useState<Row[]>([{ id: 0, email: "", role: "viewer" }]);
   const [nextId, setNextId] = useState(1);
@@ -33,13 +34,33 @@ export function InviteMembersStep({ workspace, preview, onDone }: {
       setError("Enter each email address only once.");
       return;
     }
-    if (preview || !supabase) {
+    if (preview || (!connected && !supabase)) {
       setNotice("Preview only. No invitations were created.");
       return;
     }
     setBusy(true);
     try {
-      const { data, error: failure } = await supabase.rpc("create_workspace_invitations", {
+      if (connected) {
+        const created: Invitation[] = [];
+        const failed: string[] = [];
+        for (const invite of invites) {
+          try {
+            const { code } = await invitationApi<{ code: string }>(
+              `/api/workspaces/${encodeURIComponent(workspace.code)}/invitations`,
+              { method: "POST", body: invite },
+            );
+            if (!/^[a-f0-9]{64}$/.test(code)) throw new Error("Invalid invitation response.");
+            created.push({ email: invite.email, token: code });
+          } catch (failure) {
+            const message = failure instanceof Error ? failure.message : "Could not create invitation.";
+            failed.push(`${invite.email}: ${message}`);
+          }
+        }
+        setInvitations(created);
+        if (failed.length) setError(failed.join(" "));
+        return;
+      }
+      const { data, error: failure } = await supabase!.rpc("create_workspace_invitations", {
         p_workspace: workspace.code, p_invites: invites,
       });
       if (failure) throw new Error(
@@ -87,8 +108,9 @@ export function InviteMembersStep({ workspace, preview, onDone }: {
                 }
               }}><Copy aria-hidden className="size-4" /> Copy link</button>
             </div>)}
+            {error && <p role="alert" className="rounded-lg bg-[#592b26] p-3 text-sm text-[#ffe3da]">{error}</p>}
             <p role="status" className="text-sm text-[#dce5dd]">{notice}</p>
-            <button type="button" className={accessActionClass} onClick={onDone}>Continue to dashboard</button>
+            <button type="button" className={accessActionClass} onClick={onDone}>{connected ? "Continue to your workspaces" : "Continue to dashboard"}</button>
           </div>
         ) : (
           <form className="space-y-4 p-5 sm:p-8" onSubmit={create}>

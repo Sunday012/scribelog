@@ -154,7 +154,8 @@ export function InviteForm({ targets, tiers, preview, onCreated, connected = fal
         code = codeOnly ? data : Array.isArray(data) ? data[0]?.token : null;
       }
       if (typeof code !== "string" || !code) throw new Error("No invite was created.");
-      const url = new URL(connected ? "/workspace-invitations" : "/invite", window.location.origin);
+      const usePortalLink = connected && import.meta.env.VITE_SCRIBELOG_CONNECTED_ONBOARDING !== "true";
+      const url = new URL(usePortalLink ? "/workspace-invitations" : "/invite", window.location.origin);
       url.hash = new URLSearchParams({ invitation: code }).toString();
       setInvite({ email: recipient, code, link: url.href, workspace: selectedTarget.name });
       onCreated(selectedTarget.code);

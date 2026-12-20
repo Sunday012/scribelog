@@ -22,5 +22,6 @@
       "source": "/api/invitations/redeem",
       "destination": "https://jo18ojal9cngk5tkmt2jji2a.fra.prisma.build/api/invitations/redeem"
     }
-  ]
+  ],
+  "buildCommand": "VITE_SCRIBELOG_CONNECTED_ONBOARDING=true npm run build"
 }

@@ -4,12 +4,15 @@ import { AccessField, AccessLayout, accessActionClass, accessPanelClass } from "
 import { PhoneSignIn } from "@/components/phone-sign-in";
 import { AccessTransition, enterDashboard, workspaceFirstName } from "@/components/access-transition";
 import { getAuthenticatedWorkspaces, signInWithSupabase, supabase } from "@/lib/supabase";
+import { invitationApi } from "@/lib/invitation-api";
 import { useAppStore } from "@/store/app-store";
 
 export const Route = createFileRoute("/invite")({
   component: AcceptInvitation,
   head: () => ({ meta: [{ title: "Join a workspace — Scribe Log" }, { name: "robots", content: "noindex" }] }),
 });
+
+const connected = import.meta.env.VITE_SCRIBELOG_CONNECTED_ONBOARDING === "true";
 
 function AcceptInvitation() {
   const signIn = useAppStore((state) => state.signIn);
@@ -31,11 +34,35 @@ function AcceptInvitation() {
   }, []);
 
   async function join(existingSession = false) {
-    if (!token || !supabase || busy) return;
+    if (!token || (!connected && !supabase) || busy) return;
     setBusy(true);
     setError("");
     setNotice("");
     try {
+      if (connected) {
+        if (!existingSession && signup) {
+          if (!name.trim()) throw new Error("Enter your name.");
+          await invitationApi("/api/auth/sign-up/email", {
+            method: "POST", body: { name: name.trim(), email: email.trim(), password,
+              callbackURL: new URL("/invite", window.location.origin).href },
+          });
+          setSignup(false);
+          setPassword("");
+          setNotice("Verify your email, then return to this tab or reopen your original invitation link. If you typed a code, you can enter it again.");
+          return;
+        }
+        if (!existingSession) {
+          await invitationApi("/api/auth/sign-in/email", {
+            method: "POST", body: { email: email.trim(), password },
+          });
+        }
+        await invitationApi<{ workspaceId: string }>("/api/invitations/redeem", {
+          method: "POST", body: { code: token },
+        });
+        window.location.replace("/workspace-invitations");
+        return;
+      }
+      if (!supabase) return;
       if (!existingSession && signup) {
         if (!name.trim()) throw new Error("Enter your name.");
         const { data, error: failure } = await supabase.auth.signUp({
@@ -93,15 +120,20 @@ function AcceptInvitation() {
         const value = typedCode.trim().toLowerCase();
         if (!/^[0-9a-f]{64}$/.test(value)) { setError("Enter the complete invitation code."); return; }
         setError("");
+        if (connected) {
+          const url = new URL(window.location.href);
+          url.hash = new URLSearchParams({ invitation: value }).toString();
+          window.history.replaceState(window.history.state, "", url.href);
+        }
         setToken(value);
       }}>
         <AccessField label="Invitation code" required autoComplete="off" maxLength={64} value={typedCode} onChange={(event) => setTypedCode(event.target.value)} />
         {error && <p role="alert" className="text-sm text-[#ffe3da]">{error}</p>}
         <button type="submit" className={accessActionClass}>Continue</button>
       </form>}
-      {!!token && !supabase && <p role="alert" className="p-5 text-sm text-[#ffe3da] sm:p-8">Invitations are unavailable in this preview.</p>}
-      {!!token && supabase && usePhone && <PhoneSignIn createAccount onVerified={() => join(true)} />}
-      {!!token && supabase && !usePhone && <form className="space-y-4 p-5 sm:p-8" onSubmit={submit}>
+      {!!token && !connected && !supabase && <p role="alert" className="p-5 text-sm text-[#ffe3da] sm:p-8">Invitations are unavailable in this preview.</p>}
+      {!!token && (connected || supabase) && usePhone && <PhoneSignIn connected={connected} createAccount={!connected} onVerified={() => join(true)} />}
+      {!!token && (connected || supabase) && !usePhone && <form className="space-y-4 p-5 sm:p-8" onSubmit={submit}>
         {signup && <AccessField label="Your name" autoComplete="name" required maxLength={100} value={name} onChange={(event) => setName(event.target.value)} />}
         <AccessField label="Email address" type="email" autoComplete="username" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} />
         <AccessField label="Password" type="password" autoComplete={signup ? "new-password" : "current-password"}
@@ -115,7 +147,7 @@ function AcceptInvitation() {
           {signup ? "I already have an account" : "Create an account instead"}
         </button>
       </form>}
-      {!!token && supabase && <div className="px-5 pb-5 sm:px-8 sm:pb-8">
+      {!!token && (connected || supabase) && <div className="px-5 pb-5 sm:px-8 sm:pb-8">
         {usePhone && error && <p role="alert" className="mb-3 text-sm text-[#ffe3da]">{error}</p>}
         <button type="button" className="text-sm text-[#e1bb72] hover:underline" onClick={() => { setUsePhone(!usePhone); setError(""); }}>
           {usePhone ? "Use email instead" : "Use a phone number instead"}
