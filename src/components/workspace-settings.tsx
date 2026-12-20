@@ -1,6 +1,6 @@
 import { toast } from "sonner";
 import { useEffect, useState, type FormEvent } from "react";
-import { Building2, Copy, Mail, Network, Plus, UserPlus } from "lucide-react";
+import { Building2, Copy, Network, Plus, UserPlus } from "lucide-react";
 import { defaultHierarchyLevels, isRootWorkspace, type HierarchyLevel, type WorkspaceIdentity } from "@/lib/data";
 import { workspaceLevelLabel } from "@/lib/display-labels";
 import { invitationApi } from "@/lib/invitation-api";
@@ -11,7 +11,8 @@ import { GeneralInformation } from "./workspace-church-profile";
 import { Button } from "./ui/button";
 import { PillSelect } from "./ui/pill-select";
 
-type Invitation = { email: string | null; code: string; link: string; workspace: string };
+type EmailStatus = "sent" | "unconfirmed";
+type Invitation = { email: string | null; code: string; link: string; workspace: string; emailStatus?: EmailStatus };
 const fieldClass = "mt-1.5 block h-11 w-full rounded-full border border-[#dbe3dd] bg-white px-4 text-sm focus-visible:outline-[var(--brand)]";
 
 export function WorkspaceSettings() {
@@ -206,12 +207,14 @@ export function InviteForm({ targets, tiers, preview, onCreated, connected = fal
       const recipient = codeOnly ? null : email.trim().toLowerCase();
       let code: unknown;
       let setupTier: string | undefined;
+      let emailStatus: EmailStatus | undefined;
       if (connected) {
-        const result = await invitationApi<{ code: string; setupTier?: string }>(`/api/workspaces/${encodeURIComponent(selectedTarget.code)}/invitations`, {
+        const result = await invitationApi<{ code: string; setupTier?: string; emailStatus?: EmailStatus }>(`/api/workspaces/${encodeURIComponent(selectedTarget.code)}/invitations`, {
           method: "POST", body: { email: recipient, role, setupLevelId: churchSetup ? setupLevelId : undefined },
         });
         code = result.code;
         setupTier = result.setupTier;
+        emailStatus = result.emailStatus;
       } else {
         if (!supabase) throw new Error("The workspace is not connected.");
         const { data, error } = codeOnly
@@ -226,9 +229,11 @@ export function InviteForm({ targets, tiers, preview, onCreated, connected = fal
       const usePortalLink = connected && import.meta.env.VITE_SCRIBELOG_CONNECTED_ONBOARDING !== "true";
       const url = new URL(usePortalLink ? "/workspace-invitations" : "/invite", window.location.origin);
       url.hash = new URLSearchParams({ invitation: code }).toString();
-      setInvite({ email: recipient, code, link: url.href, workspace: setupTier ? `a new ${setupTier} church under ${selectedTarget.name}` : selectedTarget.name });
+      setInvite({ email: recipient, code, link: url.href, emailStatus, workspace: setupTier ? `a new ${setupTier} church under ${selectedTarget.name}` : selectedTarget.name });
       onCreated(selectedTarget.code);
-      toast.success(codeOnly ? "Invitation code generated." : "Invitation created.");
+      if (codeOnly) toast.success("Invitation code generated.");
+      else if (emailStatus === "sent") toast.success("Invitation email sent.");
+      else toast.warning("Invitation created, but email sending wasn’t confirmed.", { description: "Copy the link to share it privately." });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not create the invitation.");
     } finally {
@@ -283,13 +288,17 @@ export function InviteForm({ targets, tiers, preview, onCreated, connected = fal
         </>}
         {codeOnly && <p className="text-sm text-[#65736b] sm:col-span-2">Share this single-use code privately. Anyone with the code and a verified account can claim the selected access.</p>}
         <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-          <Button type="submit" disabled={preview || busy || !selectedTarget || (churchSetup && !hasSetupTier)} className="w-fit">{busy ? "Generating…" : codeOnly ? "Generate code" : "Create invitation"}</Button>
+          <Button type="submit" disabled={preview || busy || !selectedTarget || (churchSetup && !hasSetupTier)} className="w-fit">{busy ? (codeOnly ? "Generating…" : "Sending…") : codeOnly ? "Generate code" : "Send invitation"}</Button>
           {preview && <p className="text-sm text-[#65736b]">Invitation codes are available in connected workspaces.</p>}
         </div>
       </fieldset>
     </form>
     {invite && <div className="space-y-3 rounded-lg border border-[#dbe3dd] p-3">
-      <p role="status" className="text-sm font-medium">Invitation ready for {invite.workspace}. Copy it before leaving this page.</p>
+      <p role="status" className="text-sm font-medium">{invite.email
+          ? invite.emailStatus === "sent"
+            ? `Invitation email sent to ${invite.email}.`
+            : "Invitation created, but email sending wasn’t confirmed. You can share the link privately."
+          : `Invitation ready for ${invite.workspace}. Copy it before leaving this page.`}</p>
       <label className="block text-sm font-medium">Invitation code<input className={connected ? `${fieldClass} font-mono` : fieldClass} readOnly value={invite.code} onFocus={(event) => event.currentTarget.select()} /></label>
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" onClick={async () => {
@@ -298,9 +307,8 @@ export function InviteForm({ targets, tiers, preview, onCreated, connected = fal
         }}><Copy className="size-4" />Copy code</Button>
         <Button variant="outline" onClick={async () => {
           try { await navigator.clipboard.writeText(invite.link); toast.success("Invitation link copied."); }
-          catch { toast.error("Couldn’t copy the link.", { description: "Copy the code manually or open the email draft." }); }
+          catch { toast.error("Couldn’t copy the link.", { description: "Select and copy the code instead." }); }
         }}><Copy className="size-4" />Copy link</Button>
-        {invite.email && <Button variant="outline" asChild><a href={`mailto:${encodeURIComponent(invite.email)}?subject=${encodeURIComponent("Your Scribe Log invitation")}&body=${encodeURIComponent(`Join your workspace: ${invite.link}\n\nInvitation code: ${invite.code}`)}`}><Mail className="size-4" />Open email draft</a></Button>}
       </div>
     </div>}
   </section>;
