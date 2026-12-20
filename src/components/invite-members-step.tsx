@@ -3,6 +3,7 @@ import { Copy, Plus, Trash2, UsersRound } from "lucide-react";
 import { AccessLayout, accessActionClass, accessPanelClass } from "./access-layout";
 import type { WorkspaceIdentity } from "@/lib/data";
 import { invitationApi } from "@/lib/invitation-api";
+import { normalizeInvitationCode } from "@/lib/invitation-code";
 import { supabase } from "@/lib/supabase";
 
 type Row = { id: number; email: string; role: "viewer" | "admin" };
@@ -49,8 +50,9 @@ export function InviteMembersStep({ workspace, preview, connected = false, onDon
               `/api/workspaces/${encodeURIComponent(workspace.code)}/invitations`,
               { method: "POST", body: invite },
             );
-            if (!/^[a-f0-9]{64}$/.test(code)) throw new Error("Invalid invitation response.");
-            created.push({ email: invite.email, token: code });
+            const token = normalizeInvitationCode(code);
+            if (!token) throw new Error("Invalid invitation response.");
+            created.push({ email: invite.email, token });
           } catch (failure) {
             const message = failure instanceof Error ? failure.message : "Could not create invitation.";
             failed.push(`${invite.email}: ${message}`);

@@ -6,6 +6,7 @@ import { PhoneSignIn } from "@/components/phone-sign-in";
 import { AccessTransition, enterDashboard, workspaceFirstName } from "@/components/access-transition";
 import { getAuthenticatedWorkspaces, signInWithSupabase, supabase } from "@/lib/supabase";
 import { invitationApi } from "@/lib/invitation-api";
+import { normalizeInvitationCode } from "@/lib/invitation-code";
 import { useAppStore } from "@/store/app-store";
 
 export const Route = createFileRoute("/invite")({
@@ -31,7 +32,7 @@ function AcceptInvitation() {
 
   useEffect(() => {
     const value = new URLSearchParams(window.location.hash.slice(1)).get("invitation");
-    setToken(value && /^[0-9a-f]{64}$/.test(value) ? value : "");
+    setToken(normalizeInvitationCode(value, connected) ?? "");
   }, []);
 
   async function join(existingSession = false) {
@@ -118,8 +119,8 @@ function AcceptInvitation() {
       </div>
       {!token && <form className="space-y-4 p-5 sm:p-8" onSubmit={(event) => {
         event.preventDefault();
-        const value = typedCode.trim().toLowerCase();
-        if (!/^[0-9a-f]{64}$/.test(value)) { setError("Enter the complete invitation code."); return; }
+        const value = normalizeInvitationCode(typedCode, connected);
+        if (!value) { setError("Enter the complete invitation code."); return; }
         setError("");
         if (connected) {
           const url = new URL(window.location.href);
@@ -128,7 +129,7 @@ function AcceptInvitation() {
         }
         setToken(value);
       }}>
-        <AccessField label="Invitation code" required autoComplete="off" maxLength={64} value={typedCode} onChange={(event) => setTypedCode(event.target.value)} />
+        <AccessField label="Invitation code" required autoComplete="off" autoCapitalize={connected ? "characters" : "none"} spellCheck={false} maxLength={connected ? 80 : 64} value={typedCode} onChange={(event) => setTypedCode(event.target.value)} />
         {error && <p role="alert" className="text-sm text-[#ffe3da]">{error}</p>}
         <button type="submit" className={accessActionClass}>Continue</button>
       </form>}

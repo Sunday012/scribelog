@@ -245,7 +245,7 @@ export function InviteForm({ targets, tiers, preview, onCreated, connected = fal
     </form>
     {invite && <div className="space-y-3 rounded-lg border border-[#dbe3dd] p-3">
       <p role="status" className="text-sm font-medium">Invitation ready for {invite.workspace}. Copy it before leaving this page.</p>
-      <label className="block text-sm font-medium">Invitation code<input className={fieldClass} readOnly value={invite.code} onFocus={(event) => event.currentTarget.select()} /></label>
+      <label className="block text-sm font-medium">Invitation code<input className={connected ? `${fieldClass} font-mono` : fieldClass} readOnly value={invite.code} onFocus={(event) => event.currentTarget.select()} /></label>
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" onClick={async () => {
           setFailed(false);

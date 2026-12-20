@@ -6,6 +6,7 @@ import { AccessTransition } from "@/components/access-transition";
 import { workspaceLevelLabel } from "@/lib/display-labels";
 import { AccessField, AccessLayout, accessActionClass, accessPanelClass } from "@/components/access-layout";
 import { InvitationHistory } from "@/components/invitation-history";
+import { normalizeInvitationCode } from "@/lib/invitation-code";
 import { SandboxActivation } from "@/components/sandbox-activation";
 import { PhoneSignIn } from "@/components/phone-sign-in";
 import { Button } from "@/components/ui/button";
@@ -26,8 +27,8 @@ function WorkspaceAccessRoute() {
 
 function LegacyWorkspaceRedirect() {
   useEffect(() => {
-    const invitation = new URLSearchParams(window.location.hash.slice(1)).get("invitation");
-    window.location.replace(invitation && /^[a-f0-9]{64}$/i.test(invitation)
+    const invitation = normalizeInvitationCode(new URLSearchParams(window.location.hash.slice(1)).get("invitation"));
+    window.location.replace(invitation
       ? "/invite#" + new URLSearchParams({ invitation })
       : "/dashboard");
   }, []);
@@ -55,8 +56,8 @@ function WorkspaceInvitations() {
 
   useEffect(() => {
     let current = true;
-    const token = new URLSearchParams(window.location.hash.slice(1)).get("invitation");
-    if (token && /^[a-f0-9]{64}$/i.test(token)) setCode(token);
+    const token = normalizeInvitationCode(new URLSearchParams(window.location.hash.slice(1)).get("invitation"));
+    if (token) setCode(token);
     void readSession().then((value) => {
       if (current) setSession(value);
     }).catch((failure) => {
