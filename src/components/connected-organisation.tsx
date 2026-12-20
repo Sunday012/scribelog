@@ -1,7 +1,8 @@
+import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useEffect, useState, type FormEvent } from "react";
 import { PillSelect } from "./ui/pill-select";
-import { ArrowDown, ArrowLeft, ArrowUp, Building2, ChevronRight, Network, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Building2, ChevronRight, KeyRound, Network, Plus, Trash2 } from "lucide-react";
 import type { WorkspaceIdentity } from "@/lib/data";
 import { workspaceLevelLabel } from "@/lib/display-labels";
 import { invitationApi, invitationWorkspaces } from "@/lib/invitation-api";
@@ -86,7 +87,12 @@ export function ConnectedOrganisation({ workspace }: { workspace: WorkspaceIdent
         <h2 className="font-display text-2xl font-semibold tracking-[-0.035em] text-[#17271f] sm:text-[28px]">{screen === "profile" ? profileLabel : screen === "units" ? "Church units" : "Church organisation"}</h2>
         <p className="mt-1.5 text-sm text-[#65736b]">{screen === "profile" ? "General and location information." : screen === "units" ? "Manage the church units below this workspace." : "Define your church structure and manage church units."}</p>
       </div>
-      {screen === "units" && structure?.canCreateUnit && !loadError && <Button onClick={() => setAdding(true)}><Plus aria-hidden className="size-4" />Add church unit</Button>}
+      {screen === "units" && <div className="flex flex-wrap gap-2">
+        <Button asChild variant="outline">
+          <Link to="/invite"><KeyRound aria-hidden className="size-4" />Use invitation code</Link>
+        </Button>
+        {structure?.canCreateUnit && !loadError && <Button onClick={() => setAdding(true)}><Plus aria-hidden className="size-4" />Add church unit</Button>}
+      </div>}
     </header>
     {!screen && <section aria-label="Organisation categories" className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
       {([
