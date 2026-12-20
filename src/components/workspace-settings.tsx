@@ -48,16 +48,18 @@ function ConnectedInvitationPanel({ workspace }: { workspace: WorkspaceIdentity 
     while (parent && parent !== workspace.code) parent = byId.get(parent)?.parentCode;
     return parent === workspace.code;
   })];
-  if (workspace.role !== "owner" || workspace.scope === "individual") return <section className="panel space-y-2 p-5 sm:p-6">
+  if (!["owner", "admin"].includes(workspace.role) || workspace.scope === "individual") return <section className="panel space-y-2 p-5 sm:p-6">
     <h3 className="font-semibold">Invitations</h3>
     <p className="text-sm text-[#65736b]">{workspace.scope === "individual"
       ? "Invitations are not available in individual workspaces."
-      : "Only the workspace owner can create, view, or revoke invitations."}</p>
+      : "Only workspace owners and admins can manage invitations for this tier."}</p>
   </section>;
+  const setupOnly = workspace.role === "admin";
+  const inviteTargets = setupOnly ? [workspace] : targets;
   return <>
-    <InviteForm connected allowChurchSetup lockToWorkspace={targets.length === 1} initialWorkspace={workspace.code}
-      targets={targets} tiers={[]} preview={false} onCreated={(code) => setHistory(({ version }) => ({ version: version + 1, workspace: code }))} />
-    <InvitationHistory key={history.version} connected targets={targets} initialWorkspace={history.workspace} />
+    <InviteForm key={`${workspace.code}:${workspace.role}`} connected allowChurchSetup setupOnly={setupOnly} lockToWorkspace={inviteTargets.length === 1} initialWorkspace={workspace.code}
+      targets={inviteTargets} tiers={[]} preview={false} onCreated={(code) => setHistory(({ version }) => ({ version: version + 1, workspace: code }))} />
+    <InvitationHistory key={history.version} connected targets={inviteTargets} initialWorkspace={history.workspace} />
   </>;
 }
 
@@ -155,19 +157,19 @@ function CreateUnitForm({ levels, parentCode }: { levels: HierarchyLevel[]; pare
   </form>;
 }
 
-export function InviteForm({ targets, tiers, preview, onCreated, connected = false, lockToWorkspace = false, allowChurchSetup = false, initialWorkspace }: { targets: WorkspaceIdentity[]; tiers: string[]; preview: boolean; onCreated: (workspace: string) => void; connected?: boolean; lockToWorkspace?: boolean; allowChurchSetup?: boolean; initialWorkspace?: string }) {
+export function InviteForm({ targets, tiers, preview, onCreated, connected = false, lockToWorkspace = false, allowChurchSetup = false, setupOnly = false, initialWorkspace }: { targets: WorkspaceIdentity[]; tiers: string[]; preview: boolean; onCreated: (workspace: string) => void; connected?: boolean; lockToWorkspace?: boolean; allowChurchSetup?: boolean; setupOnly?: boolean; initialWorkspace?: string }) {
   const [method, setMethod] = useState("email");
   const codeOnly = method === "code";
   const initialTarget = targets.find(({ code }) => code === initialWorkspace);
   const [tier, setTier] = useState(initialTarget ? workspaceLevelLabel(initialTarget.level) : "");
   const [target, setTarget] = useState(initialWorkspace ?? "");
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState("viewer");
+  const [role, setRole] = useState(setupOnly ? "admin" : "viewer");
   const [setupLevelId, setSetupLevelId] = useState("");
   const [childLevels, setChildLevels] = useState<HierarchyLevel[]>();
   const [structureError, setStructureError] = useState("");
   const [adminTarget, setAdminTarget] = useState("existing");
-  const churchSetup = allowChurchSetup && role === "admin" && adminTarget === "new";
+  const churchSetup = setupOnly || (allowChurchSetup && role === "admin" && adminTarget === "new");
   const [busy, setBusy] = useState(false);
   const [invite, setInvite] = useState<Invitation | null>(null);
   const tierOptions = [...new Set([...tiers, ...targets.map(({ level }) => level)].map(workspaceLevelLabel))];
@@ -183,7 +185,10 @@ export function InviteForm({ targets, tiers, preview, onCreated, connected = fal
     let active = true;
     void invitationApi<{ levels: HierarchyLevel[]; parentLevelIndex: number }>(`/api/workspaces/${encodeURIComponent(selectedCode)}/organisation`)
       .then(({ levels, parentLevelIndex }) => {
-        if (active) setChildLevels(parentLevelIndex < 0 ? [] : levels.slice(parentLevelIndex + 1));
+        if (!active) return;
+        const next = parentLevelIndex < 0 ? undefined : levels[parentLevelIndex + 1];
+        setChildLevels(next ? [next] : []);
+        setSetupLevelId(next?.id ?? "");
       }).catch((failure) => {
         if (active) setStructureError(failure instanceof Error ? failure.message : "Couldn’t load church tiers.");
       });
@@ -231,8 +236,8 @@ export function InviteForm({ targets, tiers, preview, onCreated, connected = fal
 
   return <section className="panel space-y-4 p-5 sm:p-6">
     <div>
-      <h3 className="flex items-center gap-2 font-semibold"><UserPlus className="size-4 text-[var(--brand)]" />Invite someone</h3>
-      <p className="mt-1 text-sm text-[#65736b]">{lockToWorkspace ? `Invite people to ${selectedTarget?.name ?? "this workspace"}.` : "Choose a tier, then the workspace they should join."} Each invitation is single use and expires after seven days.</p>
+      <h3 className="flex items-center gap-2 font-semibold"><UserPlus className="size-4 text-[var(--brand)]" />{setupOnly ? "Invite a next-tier admin" : "Invite someone"}</h3>
+      <p className="mt-1 text-sm text-[#65736b]">{setupOnly ? "Invite someone to set up the next tier. You can’t skip levels." : lockToWorkspace ? `Invite people to ${selectedTarget?.name ?? "this workspace"}.` : "Choose a tier, then the workspace they should join."} Each invitation is single use and expires after seven days.</p>
     </div>
     <form onSubmit={submit}>
       <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2 lg:gap-x-6">
@@ -249,26 +254,24 @@ export function InviteForm({ targets, tiers, preview, onCreated, connected = fal
         <PillSelect label="Invitation method" disabled={busy} value={method}
           onValueChange={(value) => { setMethod(value); setInvite(null); }}
           options={[{ value: "email", label: "Email invitation" }, { value: "code", label: "Code only (no recipient email)" }]} />
-        <PillSelect label="Access" disabled={busy || (codeOnly && !connected)} value={codeOnly && !connected ? "viewer" : role}
+        {!setupOnly && <PillSelect label="Access" disabled={busy || (codeOnly && !connected)} value={codeOnly && !connected ? "viewer" : role}
           onValueChange={(value) => { setRole(value); setAdminTarget("existing"); setInvite(null); }}
           options={[
             { value: "viewer", label: "Member (view only)" },
             { value: "admin", label: "Admin" },
-          ]} />
-        {allowChurchSetup && role === "admin" && selectedTarget && <PillSelect label="Admin assignment" disabled={busy}
+          ]} />}
+        {!setupOnly && allowChurchSetup && role === "admin" && selectedTarget && <PillSelect label="Admin assignment" disabled={busy}
           value={adminTarget} onValueChange={(value) => { setAdminTarget(value); setInvite(null); }}
           options={[
             { value: "existing", label: "Manage the selected workspace" },
             { value: "new", label: "Set up a new church" },
           ]} />}
         {churchSetup && selectedTarget && <div className="sm:col-span-2">
-          <PillSelect label="New church tier" required disabled={busy || !childLevels?.length} value={setupLevelId}
-            placeholder={!childLevels && !structureError ? "Loading tiers…" : "Choose a tier below this workspace"}
-            onValueChange={(value) => { setSetupLevelId(value); setInvite(null); }}
-            options={(childLevels ?? []).map(({ id, name }) => ({ value: id, label: name }))} />
-          <p className="mt-2 text-sm text-[#65736b]">The admin will manage the church they create under {selectedTarget.name}.</p>
+          {childLevels?.[0] && <p className="text-sm font-semibold">Next tier: {childLevels[0].name}</p>}
+          {childLevels?.[0] && <p className="mt-1 text-sm text-[#65736b]">The invited admin will manage the church they create under {selectedTarget.name}.</p>}
+          {!childLevels && !structureError && <p role="status" className="text-sm text-[#65736b]">Loading the next tier…</p>}
           {structureError && <p role="alert" className="mt-2 text-sm text-red-700">{structureError}</p>}
-          {childLevels?.length === 0 && <p className="mt-2 text-sm text-[#65736b]">Add a lower tier in Organisation or select a higher workspace.</p>}
+          {childLevels?.length === 0 && <p className="text-sm text-[#65736b]">There’s no next tier below this workspace. You can’t send a setup invitation from here.</p>}
         </div>}
         {codeOnly
           ? <p className="text-sm text-[#65736b] sm:col-span-2">Share this single-use code privately. Anyone with the code and a verified account can claim the selected access.</p>
