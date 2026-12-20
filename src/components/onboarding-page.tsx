@@ -53,12 +53,13 @@ export function OnboardingPage() {
     const params = new URLSearchParams(window.location.search);
     const returned = params.get("sandbox_return") === "1";
     const resume = params.get("sandbox_resume") === "1";
+    const checkoutIntent = params.get("sandbox_checkout") === "1";
     setCheckoutReturned(returned);
     if (resume || returned) setAccountMode("signin");
     void invitationApi<{ user: InvitationUser } | null>("/api/auth/get-session").then(async (session) => {
       if (!active) return;
       if (!session?.user) {
-        if (resume || returned) setStep(1);
+        if (resume || returned || checkoutIntent) setStep(1);
         return;
       }
       setConnectedUser(session.user);
