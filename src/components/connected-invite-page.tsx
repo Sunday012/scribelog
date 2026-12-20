@@ -1,6 +1,8 @@
+import { toast } from "sonner";
 import { useEffect, useState, type FormEvent } from "react";
 import { AccessField, AccessLayout, accessActionClass, accessPanelClass } from "./access-layout";
 import { EmailVerificationNotice } from "./email-verification-notice";
+import { navigateWithSuccess } from "./app-toasts";
 import { ChurchProfileStep } from "./church-profile-step";
 import { connectedDashboardUrl } from "@/lib/connected-workspace";
 import { invitationApi, invitationWorkspaces, type InvitationUser } from "@/lib/invitation-api";
@@ -84,8 +86,9 @@ export function ConnectedInvitePage() {
         const workspace = (await invitationWorkspaces(user)).find(({ code }) => code === result.workspaceId);
         if (!workspace) throw new Error("The church was created. Try this invitation again to open its profile.");
         setProfile(workspace);
+        if (setup) toast.success("Church workspace created.");
       } else {
-        window.location.replace(connectedDashboardUrl(result.workspaceId));
+        navigateWithSuccess(connectedDashboardUrl(result.workspaceId), "Workspace opened.");
       }
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Couldn’t continue. Try again.");
@@ -97,7 +100,11 @@ export function ConnectedInvitePage() {
   if (verificationEmail) return <EmailVerificationNotice email={verificationEmail} returning onContinue={() => setVerificationEmail("")} />;
 
   if (profile) return <ChurchProfileStep workspace={profile} preview={false}
-    onContinue={() => window.location.replace(connectedDashboardUrl(profile.code))} />;
+    onContinue={(saved) => {
+      const href = connectedDashboardUrl(profile.code);
+      if (saved) navigateWithSuccess(href, "Church profile saved.");
+      else window.location.replace(href);
+    }} />;
 
   const verified = Boolean(user?.emailVerified);
   const title = setup ? "Create your church" : verified ? "Enter your invitation code" : signup ? "Create your account" : "Sign in to join your church";

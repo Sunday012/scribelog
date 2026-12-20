@@ -1,6 +1,7 @@
+import { toast } from "sonner";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
-import { ArrowRight, Building2, CheckCircle2, CircleAlert, KeyRound, LogOut } from "lucide-react";
+import { ArrowRight, Building2, CircleAlert, KeyRound, LogOut } from "lucide-react";
 import { ScribeMark } from "@/components/brand-mark";
 import { AccessTransition } from "@/components/access-transition";
 import { workspaceLevelLabel } from "@/lib/display-labels";
@@ -49,7 +50,6 @@ function WorkspaceInvitations() {
   const [error, setError] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
-  const [joined, setJoined] = useState("");
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
   const [history, setHistory] = useState({ workspace: "", refresh: 0 });
@@ -77,17 +77,16 @@ function WorkspaceInvitations() {
     event.preventDefault();
     if (!session || busy) return;
     setBusy(true);
-    setJoined("");
     setError("");
     try {
       const { workspaceId } = await invitationApi<{ workspaceId: string }>("/api/invitations/redeem", { method: "POST", body: { code } });
       const refreshed = await invitationWorkspaces(session.user);
       setSession({ user: session.user, workspaces: refreshed });
-      setJoined(refreshed.find(({ code: id }) => id === workspaceId)?.name ?? "your workspace");
+      toast.success(`Joined ${refreshed.find(({ code: id }) => id === workspaceId)?.name ?? "your workspace"}.`);
       setCode("");
       window.history.replaceState(null, "", window.location.pathname + window.location.search);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Could not redeem this invitation.");
+      toast.error(failure instanceof Error ? failure.message : "Could not redeem this invitation.");
     } finally {
       setBusy(false);
     }
@@ -100,8 +99,7 @@ function WorkspaceInvitations() {
     try {
       await invitationApi("/api/auth/sign-out", { method: "POST", body: {} });
       setSession(null);
-      setJoined("");
-      setError("");
+        setError("");
     } catch (failure) {
       setSignOutError(failure instanceof Error ? failure.message : "Could not sign out.");
     } finally {
@@ -169,7 +167,7 @@ function WorkspaceInvitations() {
               <p id="invitation-code-hint" className="mt-1 text-sm leading-5 text-[#53655b]">Paste the code shared by a workspace owner.</p>
             </div>
           </div>
-          {connectedOnboarding ? <Link to="/invite" className="inline-flex rounded-lg bg-[#21624f] px-4 py-2.5 font-medium text-white hover:bg-[#184e3e]">Enter invitation code</Link> : <form className="space-y-4" onSubmit={redeem}>
+          {connectedOnboarding ? <Link to="/invite" className="inline-flex rounded-full bg-[#21624f] px-4 py-2.5 font-medium text-white hover:bg-[#184e3e]">Enter invitation code</Link> : <form className="space-y-4" onSubmit={redeem}>
             <label className="block text-sm font-medium" htmlFor="connected-invitation-code">Invitation code</label>
             <input id="connected-invitation-code" aria-describedby="invitation-code-hint" autoComplete="off" autoCapitalize="none" spellCheck={false}
               className="!mt-2 block h-12 w-full min-w-0 rounded-xl border border-[#cbd8cf] bg-[#f9fbf8] px-3.5 text-base placeholder:text-sm placeholder:text-[#68796e] focus-visible:border-[#317560] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#317560]"
@@ -178,7 +176,6 @@ function WorkspaceInvitations() {
               {busy ? "Joining…" : "Redeem code"} <ArrowRight aria-hidden="true" className="size-4" />
             </Button>
           </form>}
-          {joined && <p role="status" className="mt-4 flex items-start gap-2 rounded-xl border border-[#cee3d5] bg-[#eef7ef] px-3.5 py-3 text-sm font-medium text-[#235743]"><CheckCircle2 aria-hidden="true" className="mt-0.5 size-4 shrink-0" /><span className="break-words">Joined {joined}.</span></p>}
           {error && <p role="alert" className="mt-4 flex items-start gap-2 rounded-xl border border-[#e6c3ba] bg-[#fcf0ec] px-3.5 py-3 text-sm text-[#852b24]"><CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" /><span>{error}</span></p>}
         </section>
 

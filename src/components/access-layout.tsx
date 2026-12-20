@@ -3,7 +3,7 @@ import type { InputHTMLAttributes, ReactNode } from "react";
 import { ScribeMark } from "./brand-mark";
 
 export const accessPanelClass = "rounded-2xl border border-white/15 bg-[#101e18] shadow-2xl shadow-black/25";
-export const accessActionClass = "flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#e1bb72] px-4 font-semibold text-[#111b15] hover:bg-[#f2ce89] disabled:opacity-60";
+export const accessActionClass = "flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#e1bb72] px-4 font-semibold text-[#111b15] hover:bg-[#f2ce89] disabled:opacity-60";
 
 export function AccessLayout({ returning, children }: { returning?: boolean; children: ReactNode }) {
   return (

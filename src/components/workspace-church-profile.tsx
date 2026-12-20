@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { createContext, useContext, useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { Building2, ChevronRight, ImagePlus } from "lucide-react";
 import { loadChurchProfile, prepareChurchLogo, saveChurchProfile, type ChurchProfile } from "@/lib/church-profile";
@@ -105,12 +106,10 @@ export function GeneralInformation({ workspace }: { workspace: WorkspaceIdentity
   const { state, canEdit, save, retry } = useWorkspaceProfile();
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState("");
 
   return (
     <Sheet open={open} onOpenChange={(next) => {
       if (saving) return;
-      if (next) setNotice("");
       setOpen(next);
     }}>
       <SheetTrigger asChild>
@@ -120,7 +119,6 @@ export function GeneralInformation({ workspace }: { workspace: WorkspaceIdentity
           <ChevronRight aria-hidden className="size-5 shrink-0 text-[var(--brand)]" />
         </button>
       </SheetTrigger>
-      <span className="sr-only" role="status">{notice}</span>
       <SheetContent title="General information" closeDisabled={saving}>
         {open && (state.status === "ready" ? (
           <ChurchProfileForm
@@ -131,7 +129,7 @@ export function GeneralInformation({ workspace }: { workspace: WorkspaceIdentity
               setSaving(true);
               try {
                 await save(draft);
-                setNotice("Church information saved.");
+                toast.success("Church information saved.");
                 setOpen(false);
               } finally {
                 setSaving(false);
@@ -201,8 +199,8 @@ function ChurchProfileForm({ initialProfile, churchName, canEdit, onSave }: {
     setError("");
     try {
       await onSave(result);
-    } catch {
-      setError("Couldn’t save the church details. Try again.");
+    } catch (failure) {
+      toast.error(failure instanceof Error ? failure.message : "Couldn’t save the church details. Try again.");
     } finally {
       setBusy(false);
     }

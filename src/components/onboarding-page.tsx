@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { useEffect, useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, KeyRound, LoaderCircle } from "lucide-react";
 import { AccessField, AccessLayout, accessActionClass, accessPanelClass } from "./access-layout";
@@ -113,6 +114,7 @@ export function OnboardingPage() {
       setCode("");
       setFinishStep("profile");
       setCreatedChurch(workspace);
+      toast.success("Church workspace created.");
     } else if (preview) {
       const id = `preview-${crypto.randomUUID()}`;
       const workspace: WorkspaceIdentity = {
@@ -121,12 +123,14 @@ export function OnboardingPage() {
       };
       signIn({ userId: id, email: "", administrator: workspace.administrator, role: workspace.role, workspaces: [workspace] }, workspace);
       setCreatedChurch(workspace);
+      toast.success("Church workspace created.");
     } else {
       const { workspace, session } = await activateChurch(code, churchName);
       signIn(session, workspace);
       setCode("");
       setPassword("");
       setCreatedChurch(workspace);
+      toast.success("Church workspace created.");
     }
   }
 
@@ -260,9 +264,9 @@ export function OnboardingPage() {
         options: { emailRedirectTo: new URL("/login", window.location.origin).href },
       });
       if (failure) throw failure;
-      setNotice("Confirmation email sent.");
+      toast.success("Confirmation email sent.");
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Could not resend the email.");
+      toast.error(failure instanceof Error ? failure.message : "Could not resend the email.");
     } finally {
       setBusy(false);
     }
@@ -290,7 +294,10 @@ export function OnboardingPage() {
         enterDashboard();
       }
     }} />;
-    return <ChurchProfileStep workspace={createdChurch} preview={preview} onContinue={() => setFinishStep("invite")} />;
+    return <ChurchProfileStep workspace={createdChurch} preview={preview} onContinue={(saved) => {
+      if (saved) toast.success("Church profile saved.");
+      setFinishStep("invite");
+    }} />;
   }
   if (busy && step >= 3) return <AccessTransition message="Setting up your account, please wait…" />;
 

@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { useState, type FormEvent } from "react";
 import { Pencil, Plus } from "lucide-react";
 import type { ModuleRecord } from "@/lib/workflows";
@@ -41,24 +42,19 @@ function AppointmentEditor({ person, appointments, canEdit, busy, saving, setSav
   onSave: SaveStaffAppointment;
 }) {
   const [draft, setDraft] = useState<{ id: string; title: string; detail: string; existing?: ModuleRecord } | null>(null);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   const begin = (existing?: ModuleRecord) => {
-    setNotice("");
-    setError("");
     setDraft({ id: existing?.id ?? crypto.randomUUID(), title: existing?.title ?? "", detail: existing?.detail ?? "", existing });
   };
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!draft || !draft.title.trim() || saving || !canEdit) return;
     setSaving(true);
-    setError("");
     try {
       await onSave(person, { title: draft.title.trim(), detail: draft.detail.trim() }, draft.existing, draft.id);
       setDraft(null);
-      setNotice("Appointment saved.");
-    } catch {
-      setError("Couldn’t save the appointment. Try again.");
+      toast.success("Appointment saved.");
+    } catch (failure) {
+      toast.error(failure instanceof Error ? failure.message : "Couldn’t save the appointment. Try again.");
     } finally {
       setSaving(false);
     }
@@ -86,13 +82,11 @@ function AppointmentEditor({ person, appointments, canEdit, busy, saving, setSav
         <textarea rows={3} disabled={saving} value={draft.detail} onChange={(event) => setDraft({ ...draft, detail: event.target.value })}
           className="mt-1 block w-full rounded-lg border border-[#dbe2dd] px-3 py-2 text-sm focus-visible:outline-[var(--brand)]" />
       </label>
-      {error && <p role="alert" className="text-sm text-[#9b3f31]">{error}</p>}
       <div className="flex flex-wrap justify-end gap-2">
         <Button type="button" variant="ghost" disabled={saving} onClick={() => setDraft(null)}>Cancel edit</Button>
         <Button type="submit" disabled={saving || !draft.title.trim()}>{saving ? "Saving…" : "Save appointment"}</Button>
       </div>
     </form>}
-    <p role="status" className="mt-2 text-sm text-[var(--brand)]">{notice}</p>
     {!draft && <div className="mt-4 flex flex-wrap justify-end gap-2">
       <DialogClose asChild><Button type="button" variant="outline">Close</Button></DialogClose>
       {canEdit && <Button type="button" onClick={() => begin()}><Plus aria-hidden className="size-4" />Add appointment</Button>}

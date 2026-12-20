@@ -1,6 +1,8 @@
+import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
+import { PillSelect } from "./ui/pill-select";
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
-import { ArrowDown, ArrowLeft, ArrowUp, BookOpenCheck, Boxes, Check, ChevronDown, ChevronRight, Download, FileAudio, FileDown, FileText, Filter, History, Network, Paperclip, Plus, Search, ShieldCheck, Trash2, UsersRound, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, BookOpenCheck, Boxes, Check, ChevronRight, Download, FileAudio, FileDown, FileText, Filter, History, Network, Paperclip, Plus, Search, ShieldCheck, Trash2, UsersRound, X } from "lucide-react";
 import { defaultHierarchyLevels, isRootWorkspace, type HierarchyLevel, type WorkspaceIdentity } from "@/lib/data";
 import { workflowsFor, type AuditEntry, type ModuleRecord, type RecordStatus, type WorkflowDefinition } from "@/lib/workflows";
 import { cn } from "@/lib/utils";
@@ -124,15 +126,6 @@ export function ModulePage({ page, staffWorkflow, connectedRecords = false }: { 
     return { ...current, truncated: current.truncated || records.length > 1000, records: records.slice(0, 1000) };
   });
 
-  async function approveRecord(id: string) {
-    if (approving || !currentData) return;
-    setApproving(id);
-    setRecordsError("");
-    try { storeConnectedRecord(await approveConnectedRecord(workspace.code, page, id)); }
-    catch (error) { setRecordsError(error instanceof Error ? error.message : "Couldn’t approve this record."); }
-    finally { setApproving(null); }
-  }
-
   const recordsFeedback = connectedRecords && <>
     {!currentData && !recordsError && <p role="status" className="text-sm text-[#65736b]">Loading records…</p>}
     {recordsError && <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
@@ -157,6 +150,21 @@ export function ModulePage({ page, staffWorkflow, connectedRecords = false }: { 
     matching.forEach((record) => combined.set(record.id, record));
     return Array.from(combined.values());
   }, [connectedRecords, currentData, moduleRecords, page, remote, workspace, assets, staff, savedRecords]);
+  async function approveRecord(id: string) {
+    const record = pageRecords.find((item) => item.id === id);
+    if (approving || !record) return;
+    setApproving(id);
+    try {
+      if (connectedRecords) storeConnectedRecord(await approveConnectedRecord(workspace.code, page, id));
+      else await updateRecordStatus(record, "Approved");
+      toast.success("Record approved.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn’t approve this record.");
+    } finally {
+      setApproving(null);
+    }
+  }
+
   const unitRecords = pageRecords.filter((record) => ["units", "areas", "districts", "assemblies"].includes(record.workflow));
   const organisationReady = !cloudOrganisation || Boolean(remote && !remote.error);
   const mainBranchAssets = assets && isRootWorkspace(workspace);
@@ -375,8 +383,8 @@ export function ModulePage({ page, staffWorkflow, connectedRecords = false }: { 
       {showStaffRoster && <RecordList records={visiblePeople} ariaLabel="Staff roster"
         recordMetadata={(person) => staffSourcePage ? person : currentAppointments.get(person.id)}
         onOpen={staffAppointments ? openPerson : undefined}
-        onApprove={staffSourcePage && canCreate ? (connectedRecords ? approveRecord : (id) => updateRecordStatus(id, "Approved")) : undefined}
-        approvingId={connectedRecords ? approving : null}
+        onApprove={staffSourcePage && canCreate ? approveRecord : undefined}
+        approvingId={approving}
         onDownload={staffSourcePage ? downloadRecord : undefined}
         emptyTitle={query.trim() ? "No matching people" : cloudRecords && !savedRecords ? "Loading people…" : "No people in the roster yet"}
         emptyDetail={canCreate && !query.trim() && !(cloudRecords && !savedRecords) ? "Add someone in Staff registry or Ordination." : undefined}
@@ -386,8 +394,8 @@ export function ModulePage({ page, staffWorkflow, connectedRecords = false }: { 
         <RecordList records={displayedCategoryRecords}
           emptyTitle={connectedRecords ? query.trim() ? "No matching records" : "No records in this workflow yet" : undefined}
           emptyDetail={connectedRecords && canCreate && !query.trim() ? "Add a record to get started." : undefined}
-          onApprove={connectedRecords ? (canCreate ? approveRecord : undefined) : staff && !canCreate ? undefined : (id) => updateRecordStatus(id, "Approved")}
-          approvingId={connectedRecords ? approving : null}
+          onApprove={canCreate ? approveRecord : undefined}
+          approvingId={approving}
           onDownload={downloadRecord}
         />
       </>}
@@ -464,9 +472,9 @@ function StructureDesigner({ levels, workspace, canEdit, unitRecords }: {
       setDraft(null);
       setNewLevel("");
       setOpen(false);
-      setMessage("Structure saved.");
+      toast.success("Church structure saved.");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not save the structure.");
+      toast.error(error instanceof Error ? error.message : "Could not save the structure.");
     } finally {
       setSaving(false);
     }
@@ -588,8 +596,8 @@ function RecordList({ records, onApprove, onDownload, onOpen, recordMetadata = (
 
   const actions = (record: ModuleRecord) => <div className="flex items-center justify-end gap-1">
     <AssetPhotoButton record={record} />
-    {onDownload && <button type="button" onClick={() => onDownload(record)} aria-label={`Download ${record.reference} PDF`} className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold text-[var(--brand)] hover:bg-[var(--brand-soft)]"><FileDown aria-hidden className="size-3.5" />PDF</button>}
-    {onApprove && ["Draft", "Pending"].includes(record.status) && <button type="button" onClick={() => onApprove(record.id)} disabled={Boolean(approvingId)} className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold text-[var(--brand)] hover:bg-[var(--brand-soft)]"><Check aria-hidden className="size-3.5" />{approvingId === record.id ? "Approving…" : "Approve"}</button>}
+    {onDownload && <button type="button" onClick={() => onDownload(record)} aria-label={`Download ${record.reference} PDF`} className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-bold text-[var(--brand)] hover:bg-[var(--brand-soft)]"><FileDown aria-hidden className="size-3.5" />PDF</button>}
+    {onApprove && ["Draft", "Pending"].includes(record.status) && <button type="button" onClick={() => onApprove(record.id)} disabled={Boolean(approvingId)} className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-bold text-[var(--brand)] hover:bg-[var(--brand-soft)]"><Check aria-hidden className="size-3.5" />{approvingId === record.id ? "Approving…" : "Approve"}</button>}
     {onOpen && <ChevronRight aria-hidden className="size-4 shrink-0 text-[var(--brand)]" />}
   </div>;
 
@@ -661,7 +669,6 @@ function RecordDialog({ open, onOpenChange, page, workspace, workspaceCode, work
   const staffAction = isStaffRecord ? staffActions[initialWorkflow] : undefined;
   const showStatusField = !isStaffRecord;
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
   const isHeadquarters = page === "Organisation" && workflow === "hq";
   const isUnit = page === "Organisation" && workflow === "units";
   const levelIndex = hierarchyLevels.findIndex((level) => level.id === unitLevel);
@@ -697,7 +704,6 @@ function RecordDialog({ open, onOpenChange, page, workspace, workspaceCode, work
         ? `${unitLevelName} · Reports to ${parentName}${leader ? ` · Lead: ${leader}` : ""}`
         : isStaffRecord ? detail.trim() : detail;
     setSaving(true);
-    setError("");
     try {
       let assetDraft: { id: string; workspaceCode: string } | undefined;
       let attachment = file?.name;
@@ -720,16 +726,17 @@ function RecordDialog({ open, onOpenChange, page, workspace, workspaceCode, work
         attachment,
       }, assetDraft);
       if (!connectedRecords && !isAsset && file) void uploadRecordAttachment(file, workspaceCode, created.id);
+      toast.success(isHeadquarters ? "Main branch created." : isUnit ? "Church unit created." : isAsset ? "Asset saved." : "Record saved.");
       onOpenChange(false);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Could not save this record.");
+      toast.error(failure instanceof Error ? failure.message : "Could not save this record.");
     } finally {
       setSaving(false);
     }
   };
 
   if (isHeadquarters) {
-  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl"><DialogHeader title="Create main branch" description="Add the main branch’s official details." /><form onSubmit={submit} className="space-y-6"><FormSection number="1" title="General information"><FormField label="Name" value={title} onChange={setTitle} placeholder="e.g. Central Main Branch" required /><div className="grid gap-4 sm:grid-cols-2"><FormField label="Date of Creation" type="date" value={date} onChange={setDate} required /><FormField label="Name of Commissioner" value={commissioner} onChange={setCommissioner} placeholder="Optional" /></div></FormSection><FormSection number="2" title="Location information"><FormField label="Main branch address" value={hqAddress} onChange={setHqAddress} placeholder="Street and town (optional)" /><div className="grid gap-4 sm:grid-cols-2"><FormField label="State" value={stateName} onChange={setStateName} placeholder="State or region (optional)" /><FormField label="Portal Code" value={postalCode} onChange={setPostalCode} placeholder="Optional" /></div></FormSection><div className="rounded-xl bg-[var(--brand-soft)] px-4 py-3 text-xs leading-5 text-[var(--brand)]">This creates an active main branch profile in <strong>{workspace}</strong>. It remains searchable, auditable and available in branded PDF reports.</div>{error && <p role="alert" className="text-sm text-red-700">{error}</p>}<div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={() => onOpenChange(false)}><X className="size-4" />Cancel</Button><Button type="submit" disabled={saving}><Check className="size-4" />Create main branch</Button></div></form></DialogContent></Dialog>;
+  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl"><DialogHeader title="Create main branch" description="Add the main branch’s official details." /><form onSubmit={submit} className="space-y-6"><FormSection number="1" title="General information"><FormField label="Name" value={title} onChange={setTitle} placeholder="e.g. Central Main Branch" required /><div className="grid gap-4 sm:grid-cols-2"><FormField label="Date of Creation" type="date" value={date} onChange={setDate} required /><FormField label="Name of Commissioner" value={commissioner} onChange={setCommissioner} placeholder="Optional" /></div></FormSection><FormSection number="2" title="Location information"><FormField label="Main branch address" value={hqAddress} onChange={setHqAddress} placeholder="Street and town (optional)" /><div className="grid gap-4 sm:grid-cols-2"><FormField label="State" value={stateName} onChange={setStateName} placeholder="State or region (optional)" /><FormField label="Portal Code" value={postalCode} onChange={setPostalCode} placeholder="Optional" /></div></FormSection><div className="rounded-xl bg-[var(--brand-soft)] px-4 py-3 text-xs leading-5 text-[var(--brand)]">This creates an active main branch profile in <strong>{workspace}</strong>. It remains searchable, auditable and available in branded PDF reports.</div><div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={() => onOpenChange(false)}><X className="size-4" />Cancel</Button><Button type="submit" disabled={saving}><Check className="size-4" />Create main branch</Button></div></form></DialogContent></Dialog>;
   }
 
   if (isUnit) {
@@ -741,7 +748,6 @@ function RecordDialog({ open, onOpenChange, page, workspace, workspaceCode, work
           <SelectField label="Structure level" value={unitLevel} onChange={(value) => { setUnitLevel(value); setParentUnit(workspaceCode); }} options={hierarchyLevels.slice(1).map((level) => ({ value: level.id, label: level.name }))} />
           <SelectField label="Reports to" value={parentUnit} onChange={setParentUnit} options={parentOptions} />
           <FormField label="Leader (optional)" value={leader} onChange={setLeader} />
-          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button type="submit" disabled={saving}><Check className="size-4" />{saving ? "Saving…" : "Add church unit"}</Button>
@@ -751,7 +757,7 @@ function RecordDialog({ open, onOpenChange, page, workspace, workspaceCode, work
     </Dialog>;
   }
 
-  return <Dialog open={open} onOpenChange={(next) => { if (!saving && !preparingPhoto) onOpenChange(next); }}><DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl"><DialogHeader title={staffAction ?? (isAsset ? "Add asset" : `New ${page.toLowerCase()} record`)} description={connectedRecords ? page === "People" ? "Save a record in this church’s membership register. This doesn’t create a login or send an invitation." : "Save a record in this church workspace." : staffAction ? "Add the details for this record." : isAsset ? "Add a photo if you have one." : "Create the record now. When Supabase is configured, data and attachments sync securely to the church workspace."} /><form onSubmit={submit} className="space-y-4"><FormField label="Name or title" value={title} onChange={setTitle} placeholder="Enter the record title" maxLength={connectedRecords ? 140 : undefined} required />{(!staffAction || showStatusField) && <div className="grid gap-4 sm:grid-cols-2">{!staffAction && <SelectField label={isAsset ? "Asset type" : "Workflow"} value={workflow} onChange={setWorkflow} options={workflows.map((item) => ({ value: item.id, label: item.label }))} />}{showStatusField && <SelectField label="Status" value={status} onChange={(value) => setStatus(value as RecordStatus)} options={statuses.map((item) => ({ value: item, label: item }))} />}</div>}<div className="grid gap-4 sm:grid-cols-2"><FormField label="Date" type="date" value={date} onChange={setDate} required /><label className="block"><span className="mb-1.5 block text-xs font-bold text-[#526059]">Church unit</span><input value={workspace} disabled className="h-11 w-full rounded-xl border border-[#d9e0db] bg-[#f1f4f1] px-3.5 text-sm text-[#7e8983]" /></label></div><label className="block"><span className="mb-1.5 block text-xs font-bold text-[#526059]">{isStaffRecord || connectedRecords ? "Details (optional)" : "Details"}</span><textarea value={detail} onChange={(event) => setDetail(event.target.value)} required={!isStaffRecord && !connectedRecords} maxLength={connectedRecords ? 700 : undefined} rows={4} placeholder={isStaffRecord ? "Add any extra notes" : "Add details needed for review and reporting"} className="w-full resize-none rounded-xl border border-[#d9e0db] bg-[#fafbfa] px-3.5 py-3 text-sm outline-none focus:border-[var(--brand)] focus:ring-4 focus:ring-[var(--brand)]/10" /></label>{!connectedRecords && isAsset ? <AssetPhotoField photo={photo} onPhoto={setPhoto} onPreparing={setPreparingPhoto} disabled={saving || preparingPhoto} /> : !connectedRecords && <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-[#cbd5ce] bg-[#f8faf8] p-4 hover:border-[var(--brand)]"><span className="grid size-10 place-items-center rounded-xl bg-white text-[var(--brand)] shadow-sm"><Paperclip className="size-[18px]" /></span><span className="min-w-0 flex-1"><span className="block text-xs font-bold text-[#526059]">Attach document, image or audio</span><span className="mt-0.5 block truncate text-[11px] text-[#8a958f]">{file?.name || "Ready for secure cloud storage"}</span></span><input type="file" className="sr-only" accept="image/*,audio/*,.pdf,.doc,.docx" onChange={(event) => setFile(event.target.files?.[0] ?? null)} /></label>}{error && <p role="alert" className="text-sm text-red-700">{error}</p>}<div className="flex justify-end gap-2 pt-2"><Button type="button" variant="ghost" disabled={saving || preparingPhoto} onClick={() => onOpenChange(false)}><X className="size-4" />Cancel</Button><Button type="submit" disabled={saving || preparingPhoto}><Check className="size-4" />{saving ? "Saving…" : isAsset ? "Save asset" : "Save record"}</Button></div></form></DialogContent></Dialog>;
+  return <Dialog open={open} onOpenChange={(next) => { if (!saving && !preparingPhoto) onOpenChange(next); }}><DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl"><DialogHeader title={staffAction ?? (isAsset ? "Add asset" : `New ${page.toLowerCase()} record`)} description={connectedRecords ? page === "People" ? "Save a record in this church’s membership register. This doesn’t create a login or send an invitation." : "Save a record in this church workspace." : staffAction ? "Add the details for this record." : isAsset ? "Add a photo if you have one." : "Create the record now. When Supabase is configured, data and attachments sync securely to the church workspace."} /><form onSubmit={submit} className="space-y-4"><FormField label="Name or title" value={title} onChange={setTitle} placeholder="Enter the record title" maxLength={connectedRecords ? 140 : undefined} required />{(!staffAction || showStatusField) && <div className="grid gap-4 sm:grid-cols-2">{!staffAction && <SelectField label={isAsset ? "Asset type" : "Workflow"} value={workflow} onChange={setWorkflow} options={workflows.map((item) => ({ value: item.id, label: item.label }))} />}{showStatusField && <SelectField label="Status" value={status} onChange={(value) => setStatus(value as RecordStatus)} options={statuses.map((item) => ({ value: item, label: item }))} />}</div>}<div className="grid gap-4 sm:grid-cols-2"><FormField label="Date" type="date" value={date} onChange={setDate} required /><label className="block"><span className="mb-1.5 block text-xs font-bold text-[#526059]">Church unit</span><input value={workspace} disabled className="h-11 w-full rounded-xl border border-[#d9e0db] bg-[#f1f4f1] px-3.5 text-sm text-[#7e8983]" /></label></div><label className="block"><span className="mb-1.5 block text-xs font-bold text-[#526059]">{isStaffRecord || connectedRecords ? "Details (optional)" : "Details"}</span><textarea value={detail} onChange={(event) => setDetail(event.target.value)} required={!isStaffRecord && !connectedRecords} maxLength={connectedRecords ? 700 : undefined} rows={4} placeholder={isStaffRecord ? "Add any extra notes" : "Add details needed for review and reporting"} className="w-full resize-none rounded-xl border border-[#d9e0db] bg-[#fafbfa] px-3.5 py-3 text-sm outline-none focus:border-[var(--brand)] focus:ring-4 focus:ring-[var(--brand)]/10" /></label>{!connectedRecords && isAsset ? <AssetPhotoField photo={photo} onPhoto={setPhoto} onPreparing={setPreparingPhoto} disabled={saving || preparingPhoto} /> : !connectedRecords && <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-[#cbd5ce] bg-[#f8faf8] p-4 hover:border-[var(--brand)]"><span className="grid size-10 place-items-center rounded-xl bg-white text-[var(--brand)] shadow-sm"><Paperclip className="size-[18px]" /></span><span className="min-w-0 flex-1"><span className="block text-xs font-bold text-[#526059]">Attach document, image or audio</span><span className="mt-0.5 block truncate text-[11px] text-[#8a958f]">{file?.name || "Ready for secure cloud storage"}</span></span><input type="file" className="sr-only" accept="image/*,audio/*,.pdf,.doc,.docx" onChange={(event) => setFile(event.target.files?.[0] ?? null)} /></label>}<div className="flex justify-end gap-2 pt-2"><Button type="button" variant="ghost" disabled={saving || preparingPhoto} onClick={() => onOpenChange(false)}><X className="size-4" />Cancel</Button><Button type="submit" disabled={saving || preparingPhoto}><Check className="size-4" />{saving ? "Saving…" : isAsset ? "Save asset" : "Save record"}</Button></div></form></DialogContent></Dialog>;
 }
 
 function AuditPage({ query, setQuery, entries, workspace, generatedBy }: { query: string; setQuery: (query: string) => void; entries: AuditEntry[]; workspace: WorkspaceIdentity; generatedBy: string }) {
@@ -764,7 +770,9 @@ function FormSection({ number, title, children }: { number: string; title: strin
 }
 
 function FormField({ label, value, onChange, type = "text", placeholder, required, maxLength }: { label: string; value: string; onChange: (value: string) => void; type?: string; placeholder?: string; required?: boolean; maxLength?: number }) { return <label className="block"><span className="mb-1.5 block text-xs font-bold text-[#526059]">{label}{required && <span className="text-[#bd5b4b]"> *</span>}</span><input type={type} value={value} onChange={(event) => onChange(event.target.value)} required={required} placeholder={placeholder} maxLength={maxLength} className="h-11 w-full rounded-xl border border-[#d9e0db] bg-[#fafbfa] px-3.5 text-sm outline-none focus:border-[var(--brand)] focus:ring-4 focus:ring-[var(--brand)]/10" /></label>; }
-function SelectField({ label, value, onChange, options }: { label: string; value: string; onChange: (value: string) => void; options: Array<{ value: string; label: string }> }) { return <label className="block"><span className="mb-1.5 block text-xs font-bold text-[#526059]">{label}</span><div className="relative"><select value={value} onChange={(event) => onChange(event.target.value)} className="h-11 w-full appearance-none rounded-xl border border-[#d9e0db] bg-[#fafbfa] px-3.5 pr-9 text-sm text-[#34433b] outline-none focus:border-[var(--brand)] focus:ring-4 focus:ring-[var(--brand)]/10">{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select><ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-[#7d8982]" /></div></label>; }
+function SelectField({ label, value, onChange, options }: { label: string; value: string; onChange: (value: string) => void; options: Array<{ value: string; label: string }> }) {
+  return <PillSelect label={label} value={value} onValueChange={onChange} options={options} labelClassName="text-xs font-bold text-[#526059]" />;
+}
 function StatusBadge({ status }: { status: RecordStatus }) { const positive = ["Active", "Approved"].includes(status); const warning = ["Draft", "Pending", "On leave"].includes(status); return <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-bold", positive ? "bg-[#e5f1eb] text-[#277058]" : warning ? "bg-[#f5ecd8] text-[#926b24]" : "bg-[#edf0ee] text-[#657169]")}><span className="size-1.5 rounded-full bg-current" />{status}</span>; }
 function MiniStat({ label, value, note, warning }: { label: string; value: string; note: string; warning?: boolean }) { return <div className="panel flex items-center gap-4 p-4"><span className={cn("grid size-11 shrink-0 place-items-center rounded-xl", warning ? "bg-[#f5e9dd] text-[#ac6845]" : "bg-[var(--brand-soft)] text-[var(--brand)]")}><UsersRound className="size-5" /></span><span className="min-w-0"><span className="block text-[11px] font-semibold text-[#87928b]">{label}</span><strong className="font-display text-xl text-[#213229]">{value}</strong><span className="ml-2 text-[9px] text-[#9ba49e]">{note}</span></span></div>; }
 function formatDate(value: string) { return new Date(`${value}T12:00:00`).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" }); }

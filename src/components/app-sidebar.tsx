@@ -40,7 +40,7 @@ export function AppSidebar({ open, onClose, activePage, onSelect }: { open: bool
       </div>
       <div className="px-3 pb-2 pt-4">
         <DropdownMenu.Root>
-          <DropdownMenu.Trigger asChild><button className="flex w-full items-center gap-3 rounded-xl border border-white/10 bg-white/[0.07] p-2.5 text-left transition hover:bg-white/[0.11]"><WorkspaceBadge key={logo} logo={logo} label={levelLabel} /><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{workspace.name}</span><span className="mt-0.5 block text-[10px] font-semibold uppercase tracking-[0.12em] text-white/50">{levelLabel} workspace</span></span><ChevronsUpDown className="size-4 text-white/45" /></button></DropdownMenu.Trigger>
+          <DropdownMenu.Trigger asChild><button className="flex w-full items-center gap-3 rounded-full border border-white/10 bg-white/[0.07] p-2.5 text-left transition hover:bg-white/[0.11]"><WorkspaceBadge key={logo} logo={logo} label={levelLabel} /><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{workspace.name}</span><span className="mt-0.5 block text-[10px] font-semibold uppercase tracking-[0.12em] text-white/50">{levelLabel} workspace</span></span><ChevronsUpDown className="size-4 text-white/45" /></button></DropdownMenu.Trigger>
           <DropdownMenu.Portal><DropdownMenu.Content sideOffset={8} align="start" className="z-[60] w-[238px] rounded-2xl border border-[#e0e6e2] bg-white p-2 text-[#27352e] shadow-2xl outline-none">
             <div className="px-2.5 pb-2 pt-1 text-[10px] font-bold uppercase tracking-[0.12em] text-[#98a19b]">Switch workspace</div>
             {accessibleWorkspaces.map((item) => {

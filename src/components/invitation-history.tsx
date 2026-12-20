@@ -1,9 +1,11 @@
+import { toast } from "sonner";
 import { useEffect, useState } from "react";
 import { workspaceLevelLabel } from "@/lib/display-labels";
 import { invitationApi, type InvitationRecord, type InvitationHistoryResult } from "@/lib/invitation-api";
 import { supabase } from "@/lib/supabase";
 import type { WorkspaceIdentity } from "@/lib/data";
 import { Button } from "./ui/button";
+import { PillSelect } from "./ui/pill-select";
 
 const pageSize = 20;
 const dateFormat = new Intl.DateTimeFormat("en-NG", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Lagos" });
@@ -14,12 +16,10 @@ export function InvitationHistory({ targets, initialWorkspace, connected = false
   return <section className="panel space-y-4 p-5 sm:p-6">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div><h3 className="font-semibold">Invitation history</h3><p className="mt-1 text-sm text-[#65736b]">Track which invitations can still be used.</p></div>
-      <div className="text-sm">
-        <label htmlFor="invitation-history-workspace" className="mr-2 font-medium">Filter by workspace</label>
-        <select id="invitation-history-workspace" className="rounded-lg border border-[#dbe3dd] bg-white p-2" value={selected} onChange={(event) => setWorkspace(event.target.value)}>
-          {targets.map(({ code, name, level }) => <option key={code} value={code}>{name} · {workspaceLevelLabel(level)}</option>)}
-        </select>
-      </div>
+      <PillSelect label="Filter by workspace" value={selected ?? ""} onValueChange={setWorkspace}
+        className="w-full max-w-sm sm:flex sm:w-auto sm:items-center sm:gap-2"
+        labelClassName="shrink-0 sm:mb-0" triggerClassName="min-h-10 sm:w-auto"
+        options={targets.map(({ code, name, level }) => ({ value: code, label: `${name} · ${workspaceLevelLabel(level)}` }))} />
     </div>
     {selected && <InvitationList key={selected} workspace={selected} connected={connected} />}
   </section>;
@@ -68,8 +68,9 @@ function InvitationList({ workspace, connected }: { workspace: string; connected
         if (failure) throw new Error(failure.message);
       }
       setRefresh((value) => value + 1);
+      toast.success("Invitation revoked.");
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Could not revoke the invitation.");
+      toast.error(failure instanceof Error ? failure.message : "Could not revoke the invitation.");
     } finally {
       setRevoking("");
     }
@@ -84,7 +85,7 @@ function InvitationList({ workspace, connected }: { workspace: string; connected
     {!!records?.length && <ul className="divide-y divide-[#e7ece8] rounded-lg border border-[#e7ece8]">
       {records.slice(0, pageSize).map((record) => <li key={record.id} className="flex flex-wrap items-center justify-between gap-3 p-3">
         <div className="min-w-0">
-          <p className="break-all text-sm font-semibold">{record.email ?? "Code only"} · {record.setup_level_id ? `Pastor setup${record.setup_tier ? " · " + record.setup_tier : ""}` : record.role === "admin" ? "Admin" : "Member"}</p>
+          <p className="break-all text-sm font-semibold">{record.email ?? "Code only"} · {record.setup_level_id ? `Admin setup${record.setup_tier ? " · " + record.setup_tier : ""}` : record.role === "admin" ? "Admin" : "Member"}</p>
           <p className="text-xs text-[#65736b]">Created {dateFormat.format(new Date(record.created_at))} · Expires {dateFormat.format(new Date(record.expires_at))}</p>
         </div>
         <div className="flex items-center gap-3">

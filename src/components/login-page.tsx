@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { useState, type FormEvent } from "react";
 import { ArrowRight, LockKeyhole } from "lucide-react";
 import { AccessField, AccessLayout, accessActionClass, accessPanelClass } from "./access-layout";
@@ -15,7 +16,6 @@ export function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [recoverySent, setRecoverySent] = useState(false);
   const [error, setError] = useState("");
 
   const openDemo = () => {
@@ -72,7 +72,6 @@ export function LoginPage() {
 
   const recoverPassword = async () => {
     setError("");
-    setRecoverySent(false);
     if (!email.trim()) {
       setError("Enter your email address first.");
       return;
@@ -80,9 +79,9 @@ export function LoginPage() {
     try {
       const result = await sendPasswordRecovery(email.trim());
       if (result.error) throw result.error;
-      setRecoverySent(true);
+      toast.success("Recovery instructions sent.", { description: "Check your email for the reset link." });
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Could not send recovery instructions.");
+      toast.error(failure instanceof Error ? failure.message : "Could not send recovery instructions.");
     }
   };
 
@@ -101,7 +100,6 @@ export function LoginPage() {
           <AccessField label="Email address" type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required />
           <AccessField label="Password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
           {!connected && isSupabaseConfigured && <button type="button" onClick={recoverPassword} className="text-sm text-[#e1bb72] hover:underline">Forgot password?</button>}
-          {recoverySent && <p role="status" className="text-sm text-[#d5e4da]">Check your email for recovery instructions.</p>}
           {error && <p role="alert" className="rounded-lg bg-[#592b26] p-3 text-sm text-[#ffe3da]">{error}</p>}
           <button type="submit" disabled={submitting} className={accessActionClass}>
             {submitting ? "Signing in…" : "Sign in"} <ArrowRight className="size-4" />

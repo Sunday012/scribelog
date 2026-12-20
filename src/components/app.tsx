@@ -175,7 +175,7 @@ export function App({ requiredLevel, staffRoute = false, staffWorkflow }: {
           <Button variant="ghost" size="icon" className="mr-2 lg:hidden" onClick={() => setSidebarOpen(true)} aria-label="Open menu"><Menu className="size-5" /></Button>
           <h1 className="min-w-0 flex-1 truncate pr-2 font-display text-lg font-semibold tracking-[-0.02em] text-[#17251e]">{workspaceLevelLabel(workspace.level)} workspace</h1>
 
-          <button onClick={() => setSearchOpen(true)} className="mr-2 hidden h-10 w-[250px] items-center gap-2 rounded-xl border border-[#dfe4e0] bg-[#f8faf8] px-3 text-sm text-[#8a958f] transition hover:border-[#bac6bf] hover:bg-white xl:flex">
+          <button onClick={() => setSearchOpen(true)} className="mr-2 hidden h-10 w-[250px] items-center gap-2 rounded-full border border-[#dfe4e0] bg-[#f8faf8] px-3 text-sm text-[#8a958f] transition hover:border-[#bac6bf] hover:bg-white xl:flex">
             <Search className="size-4" /><span className="flex-1 text-left">Search anything...</span><span className="flex items-center gap-0.5 rounded-md border border-[#dfe4e0] bg-white px-1.5 py-0.5 text-[10px] font-semibold"><Command className="size-2.5" />K</span>
           </button>
 

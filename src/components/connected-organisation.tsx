@@ -1,4 +1,6 @@
+import { toast } from "sonner";
 import { useEffect, useState, type FormEvent } from "react";
+import { PillSelect } from "./ui/pill-select";
 import { ArrowDown, ArrowLeft, ArrowUp, Building2, ChevronRight, Network, Plus, Trash2 } from "lucide-react";
 import type { WorkspaceIdentity } from "@/lib/data";
 import { workspaceLevelLabel } from "@/lib/display-labels";
@@ -22,7 +24,6 @@ export function ConnectedOrganisation({ workspace }: { workspace: WorkspaceIdent
   const [screen, setScreen] = useState<"profile" | "units" | null>(null);
   const [structure, setStructure] = useState<Structure | null>(null);
   const [loadError, setLoadError] = useState("");
-  const [notice, setNotice] = useState("");
   const [version, setVersion] = useState(0);
   const [adding, setAdding] = useState(false);
   const root = !workspace.parentCode;
@@ -44,7 +45,7 @@ export function ConnectedOrganisation({ workspace }: { workspace: WorkspaceIdent
     setStructure((current) => current && { ...current, levels: updated.levels,
       canCreateUnit: current.parentLevelIndex < updated.levels.length - 1 });
     setVersion((value) => value + 1);
-    setNotice("Structure saved.");
+    toast.success("Church structure saved.");
     void refreshMemberships();
   }
 
@@ -68,7 +69,7 @@ export function ConnectedOrganisation({ workspace }: { workspace: WorkspaceIdent
   async function create(name: string, levelId: string) {
     const { unit } = await invitationApi<{ unit: Unit }>(`${endpoint}/units`, { method: "POST", body: { name, levelId } });
     setAdding(false);
-    setNotice(`${unit.name} was created.`);
+    toast.success("Church unit created.", { description: unit.name });
     setVersion((value) => value + 1);
     void refreshMemberships();
   }
@@ -76,7 +77,7 @@ export function ConnectedOrganisation({ workspace }: { workspace: WorkspaceIdent
   const profileLabel = root ? "Main branch profile" : "Branch profile";
   return <div className="space-y-6">
     {screen && <button type="button" className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--brand)] hover:underline"
-      onClick={() => { setScreen(null); setNotice(""); }}>
+      onClick={() => setScreen(null)}>
       <ArrowLeft aria-hidden className="size-4" />Back to Church organisation
     </button>}
     <header className="flex flex-wrap items-end justify-between gap-3">
@@ -85,7 +86,7 @@ export function ConnectedOrganisation({ workspace }: { workspace: WorkspaceIdent
         <h2 className="font-display text-2xl font-semibold tracking-[-0.035em] text-[#17271f] sm:text-[28px]">{screen === "profile" ? profileLabel : screen === "units" ? "Church units" : "Church organisation"}</h2>
         <p className="mt-1.5 text-sm text-[#65736b]">{screen === "profile" ? "General and location information." : screen === "units" ? "Manage the church units below this workspace." : "Define your church structure and manage church units."}</p>
       </div>
-      {screen === "units" && structure?.canCreateUnit && !loadError && <Button onClick={() => { setNotice(""); setAdding(true); }}><Plus aria-hidden className="size-4" />Add church unit</Button>}
+      {screen === "units" && structure?.canCreateUnit && !loadError && <Button onClick={() => setAdding(true)}><Plus aria-hidden className="size-4" />Add church unit</Button>}
     </header>
     {!screen && <section aria-label="Organisation categories" className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
       {([
@@ -110,7 +111,6 @@ export function ConnectedOrganisation({ workspace }: { workspace: WorkspaceIdent
           {adding && <AddUnit workspace={workspace} levels={structure.levels.slice(structure.parentLevelIndex + 1)}
             onClose={() => setAdding(false)} onCreate={create} />}
         </>}
-      {notice && <p role="status" className="px-1 text-sm text-[var(--brand)]">{notice}</p>}
     </div>}
   </div>;
 }
@@ -141,7 +141,6 @@ function StructureDesigner({ levels, canEdit, onSave }: { levels: Level[]; canEd
   const [draft, setDraft] = useState<Level[]>(levels);
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
   const path = levels.map((level) => level.name).join(" → ");
   const contents = <>
     <span aria-hidden className={iconClass}><Network className="size-4" /></span>
@@ -151,7 +150,7 @@ function StructureDesigner({ levels, canEdit, onSave }: { levels: Level[]; canEd
   if (!canEdit) return <section aria-label="Church structure" className={rowClass}>{contents}</section>;
   const changeOpen = (next: boolean) => {
     if (saving) return;
-    if (next) { setDraft(levels); setName(""); setError(""); }
+    if (next) { setDraft(levels); setName(""); }
     setOpen(next);
   };
   const move = (index: number, offset: number) => {
@@ -161,9 +160,9 @@ function StructureDesigner({ levels, canEdit, onSave }: { levels: Level[]; canEd
   };
   async function save() {
     if (saving) return;
-    setError(""); setSaving(true);
+    setSaving(true);
     try { await onSave(draft); setOpen(false); }
-    catch (failure) { setError(errorText(failure, "Couldn’t save the church structure.")); }
+    catch (failure) { toast.error(errorText(failure, "Couldn’t save the church structure.")); }
     finally { setSaving(false); }
   }
   return <Sheet open={open} onOpenChange={changeOpen}>
@@ -188,7 +187,6 @@ function StructureDesigner({ levels, canEdit, onSave }: { levels: Level[]; canEd
             onChange={(event) => setName(event.target.value)} className={inputClass + " min-w-32 flex-1"} />
           <Button type="submit" variant="outline" disabled={saving || name.trim().length < 2 || draft.length >= 12}><Plus aria-hidden className="size-4" />Add level</Button>
         </form>
-        {error && <p role="alert" className="text-sm text-[#9b3f31]">{error}</p>}
       </div>
       <footer className="flex shrink-0 justify-end gap-2 border-t border-[#e3e9e5] px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6">
         <SheetClose asChild><Button variant="outline" disabled={saving}>Cancel</Button></SheetClose>
@@ -202,13 +200,12 @@ function AddUnit({ workspace, levels, onClose, onCreate }: { workspace: Workspac
   const [name, setName] = useState("");
   const [levelId, setLevelId] = useState(levels.length === 1 ? levels[0].id : "");
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving || !levelId) return;
-    setError(""); setSaving(true);
+    setSaving(true);
     try { await onCreate(name, levelId); }
-    catch (failure) { setError(errorText(failure, "Couldn’t create this church unit.")); }
+    catch (failure) { toast.error(errorText(failure, "Couldn’t create this church unit.")); }
     finally { setSaving(false); }
   }
   return <Dialog open onOpenChange={(open) => { if (!open && !saving) onClose(); }}>
@@ -216,10 +213,8 @@ function AddUnit({ workspace, levels, onClose, onCreate }: { workspace: Workspac
       <DialogHeader title="Add church unit" description={`This unit will report to ${workspace.name}.`} />
       <form onSubmit={(event) => void submit(event)} className="space-y-4">
         <label className="block space-y-1 text-sm font-semibold">Unit name<input required minLength={2} maxLength={100} value={name} disabled={saving} onChange={(event) => setName(event.target.value)} className={inputClass} /></label>
-        <label className="block space-y-1 text-sm font-semibold">Structure level<select required value={levelId} disabled={saving} onChange={(event) => setLevelId(event.target.value)} className={inputClass}>
-          <option value="">Choose a level</option>{levels.map((level) => <option key={level.id} value={level.id}>{level.name}</option>)}
-        </select></label>
-        {error && <p role="alert" className="text-sm text-[#9b3f31]">{error}</p>}
+        <PillSelect label="Structure level" required disabled={saving} value={levelId} onValueChange={setLevelId}
+          placeholder="Choose a level" options={levels.map(({ id, name }) => ({ value: id, label: name }))} />
         <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>
           <Button disabled={saving || !levelId}>{saving ? "Creating…" : "Create unit"}</Button></div>
       </form>

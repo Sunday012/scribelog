@@ -66,7 +66,7 @@ export function AssetPhotoButton({ record }: { record: ModuleRecord }) {
   const { workspaceCode, attachment } = record;
 
   return <>
-    <button type="button" className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold text-[var(--brand)] hover:bg-[var(--brand-soft)]"
+    <button type="button" className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-bold text-[var(--brand)] hover:bg-[var(--brand-soft)]"
       onClick={() => {
         setOpen(true);
         if (photo) return;

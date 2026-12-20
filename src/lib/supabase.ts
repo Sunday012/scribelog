@@ -105,7 +105,7 @@ export async function sendPasswordRecovery(email: string) {
   return { configured: true as const, error };
 }
 
-export async function syncModuleRecord(record: ModuleRecord, workspaceCode: string, required = false) {
+export async function syncModuleRecord(record: ModuleRecord, workspaceCode: string) {
   if (!supabase) return;
   const { error } = await supabase.from("records").upsert({
     id: record.id,
@@ -123,14 +123,15 @@ export async function syncModuleRecord(record: ModuleRecord, workspaceCode: stri
     created_at: record.createdAt,
     updated_at: new Date().toISOString(),
   });
-  if (error && required) throw new Error(error.message);
-  if (error) console.warn("Scribe Log remote record sync failed", error.message);
+  if (error) throw new Error(error.message);
 }
 
-export async function syncRecordStatus(id: string, status: RecordStatus) {
+export async function syncRecordStatus(id: string, workspaceCode: string, status: RecordStatus) {
   if (!supabase) return;
-  const { error } = await supabase.from("records").update({ status, updated_at: new Date().toISOString() }).eq("id", id);
-  if (error) console.warn("Scribe Log remote status sync failed", error.message);
+  const { data, error } = await supabase.from("records").update({ status, updated_at: new Date().toISOString() })
+    .eq("id", id).eq("workspace_code", workspaceCode).select("id").maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("Couldn’t update this record in the selected workspace.");
 }
 
 export async function uploadRecordAttachment(file: File, workspaceCode: string, recordId: string) {

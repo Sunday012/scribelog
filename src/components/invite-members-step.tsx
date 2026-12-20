@@ -1,4 +1,6 @@
+import { toast } from "sonner";
 import { useState, type FormEvent } from "react";
+import { PillSelect } from "./ui/pill-select";
 import { Copy, Plus, Trash2, UsersRound } from "lucide-react";
 import { AccessLayout, accessActionClass, accessPanelClass } from "./access-layout";
 import type { WorkspaceIdentity } from "@/lib/data";
@@ -59,7 +61,13 @@ export function InviteMembersStep({ workspace, preview, connected = false, onDon
           }
         }
         setInvitations(created);
-        if (failed.length) setError(failed.join(" "));
+        if (failed.length) {
+          setError(failed.join(" "));
+          if (created.length) toast.warning(`${created.length} of ${invites.length} invitations created.`);
+          else toast.error("Couldn’t create the invitations.");
+        } else {
+          toast.success(created.length === 1 ? "Invitation created." : "Invitations created.");
+        }
         return;
       }
       const { data, error: failure } = await supabase!.rpc("create_workspace_invitations", {
@@ -70,8 +78,9 @@ export function InviteMembersStep({ workspace, preview, connected = false, onDon
       );
       if (!Array.isArray(data) || data.length !== invites.length) throw new Error("Could not create all invite links. Please try again.");
       setInvitations(data);
+      toast.success(data.length === 1 ? "Invitation created." : "Invitations created.");
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Could not create invitations.");
+      toast.error(failure instanceof Error ? failure.message : "Could not create invitations.");
     } finally {
       setBusy(false);
     }
@@ -104,9 +113,9 @@ export function InviteMembersStep({ workspace, preview, connected = false, onDon
               <button type="button" className="flex w-fit items-center gap-2 text-sm text-[#e1bb72] hover:underline" onClick={async () => {
                 try {
                   await navigator.clipboard.writeText(link(invite.token));
-                  setNotice(`Copied link for ${invite.email}.`);
+                  toast.success("Invitation link copied.");
                 } catch {
-                  setNotice("Select the link above and copy it manually.");
+                  toast.error("Couldn’t copy the link.", { description: "Select the link and copy it manually." });
                 }
               }}><Copy aria-hidden className="size-4" /> Copy link</button>
             </div>)}
@@ -123,12 +132,10 @@ export function InviteMembersStep({ workspace, preview, connected = false, onDon
                   <input type="email" maxLength={254} aria-label={`Email address ${index + 1}`} value={row.email}
                     onChange={(event) => edit(row.id, { email: event.target.value })} placeholder="you@example.org"
                     className="min-h-12 w-0 flex-1 bg-transparent text-base placeholder:text-[#8d9d93] focus-visible:outline-[#e1bb72]" />
-                  <select aria-label={`Role for email ${index + 1}`} value={row.role}
-                    onChange={(event) => edit(row.id, { role: event.target.value as Row["role"] })}
-                    className="min-h-10 rounded bg-[#14231d] text-sm text-[#dce5dd] focus-visible:outline-[#e1bb72]">
-                    <option value="viewer">Member</option>
-                    <option value="admin">Admin</option>
-                  </select>
+                  <PillSelect label={`Role for email ${index + 1}`} dark disabled={busy} value={row.role}
+                    onValueChange={(value) => edit(row.id, { role: value as Row["role"] })}
+                    className="shrink-0" labelClassName="sr-only" triggerClassName="min-h-9 gap-1.5 px-2.5"
+                    options={[{ value: "viewer", label: "Member" }, { value: "admin", label: "Admin" }]} />
                   {rows.length > 1 && <button type="button" aria-label={`Remove email ${index + 1}`}
                     onClick={() => setRows((current) => current.filter((item) => item.id !== row.id))}
                     className="grid size-8 shrink-0 place-items-center rounded text-[#acbcb2] hover:bg-white/10 hover:text-white"><Trash2 aria-hidden className="size-4" /></button>}

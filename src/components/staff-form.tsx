@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PillSelect } from "./ui/pill-select";
 import {
   BriefcaseBusiness,
   Check,
@@ -160,5 +161,7 @@ function FormField({ label, className, required, ...props }: React.InputHTMLAttr
 }
 
 function SelectField({ label, options }: { label: string; options: string[] }) {
-  return <label className="block"><span className="mb-1.5 block text-xs font-bold text-[#526059]">{label}</span><div className="relative"><select className="h-11 w-full appearance-none rounded-xl border border-[#d9e0db] bg-[#fafbfa] px-3.5 pr-9 text-sm text-[#34433b] outline-none focus:border-[var(--brand)] focus:bg-white focus:ring-4 focus:ring-[var(--brand)]/10">{options.map((option) => <option key={option}>{option}</option>)}</select><ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-[#7d8982]" /></div></label>;
+  const [value, setValue] = useState(options[0] ?? "");
+  return <PillSelect label={label} value={value} onValueChange={setValue}
+    options={options.map((option) => ({ value: option, label: option }))} labelClassName="text-xs font-bold text-[#526059]" />;
 }

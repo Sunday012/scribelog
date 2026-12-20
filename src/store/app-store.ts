@@ -35,7 +35,7 @@ interface AppState {
   setSidebarOpen: (open: boolean) => void;
   addModuleRecord: (record: Omit<ModuleRecord, "id" | "reference" | "createdAt">, recordDraft?: { id: string; workspaceCode: string }) => Promise<ModuleRecord>;
   updateStaffAppointment: (record: ModuleRecord, values: { title: string; detail: string }) => Promise<void>;
-  updateRecordStatus: (id: string, status: ModuleRecord["status"]) => void;
+  updateRecordStatus: (record: ModuleRecord, status: ModuleRecord["status"]) => Promise<void>;
   setHierarchy: (workspaceCode: string, levels: HierarchyLevel[]) => void;
   setPreviewChurchProfile: (workspaceCode: string, profile: ChurchProfile) => void;
 }
@@ -76,9 +76,8 @@ export const useAppStore = create<AppState>()(
           reference: `${record.page.slice(0, 3).toUpperCase()}-${sequence}`,
           createdAt: new Date().toISOString(),
         };
-        const needsConfirmedSave = record.page === "Assets" || record.page === "Staff & roles";
-        if (record.page === "Organisation" || (needsConfirmedSave && !workspace.code.startsWith("preview-"))) {
-          await syncModuleRecord(created, workspace.code, true);
+        if (!workspace.code.startsWith("preview-")) {
+          await syncModuleRecord(created, workspace.code);
         }
         set((state) => ({
           moduleRecords: [created, ...state.moduleRecords],
@@ -91,7 +90,6 @@ export const useAppStore = create<AppState>()(
             occurredAt: created.createdAt,
           }, ...state.auditEntries],
         }));
-        if (record.page !== "Organisation" && !needsConfirmedSave) void syncModuleRecord(created, workspace.code);
         return created;
       },
       updateStaffAppointment: async (record, values) => {
@@ -103,28 +101,29 @@ export const useAppStore = create<AppState>()(
           throw new Error("This appointment cannot be changed in this workspace.");
         }
         const updated = { ...record, ...values };
-        if (!local) await syncModuleRecord(updated, workspace.code, true);
+        if (!local) await syncModuleRecord(updated, workspace.code);
         set((state) => ({ moduleRecords: [updated, ...state.moduleRecords.filter((item) => item.id !== updated.id)] }));
       },
-      updateRecordStatus: (id, status) => {
-        if (connectedWorkspaceEnabled) return;
-        set((state) => {
-        const target = state.moduleRecords.find((record) => record.id === id);
-        if (!target) return state;
-        const now = new Date().toISOString();
-        return {
-          moduleRecords: state.moduleRecords.map((record) => record.id === id ? { ...record, status } : record),
+      updateRecordStatus: async (record, status) => {
+        if (connectedWorkspaceEnabled) throw new Error("Use connected workspace records.");
+        const { workspace, authSession } = get();
+        if (record.workspaceCode && record.workspaceCode !== workspace.code) {
+          throw new Error("This record belongs to a different workspace.");
+        }
+        if (!workspace.code.startsWith("preview-")) {
+          await syncRecordStatus(record.id, workspace.code, status);
+        }
+        set((state) => ({
+          moduleRecords: [{ ...record, status }, ...state.moduleRecords.filter(({ id }) => id !== record.id)],
           auditEntries: [{
-            id: `audit-${Date.now().toString().slice(-6)}`,
+            id: `audit-${crypto.randomUUID()}`,
             action: `Marked record ${status.toLowerCase()}`,
-            actor: get().authSession?.administrator ?? "Workspace administrator",
-            page: target.page,
-            detail: `${target.title} · ${target.reference}`,
-            occurredAt: now,
+            actor: authSession?.administrator ?? "Workspace administrator",
+            page: record.page,
+            detail: `${record.title} · ${record.reference}`,
+            occurredAt: new Date().toISOString(),
           }, ...state.auditEntries],
-        };
-        });
-        void syncRecordStatus(id, status);
+        }));
       },
       setHierarchy: (workspaceCode, levels) => set((state) => ({
         workspaceHierarchies: { ...state.workspaceHierarchies, [workspaceCode]: levels },

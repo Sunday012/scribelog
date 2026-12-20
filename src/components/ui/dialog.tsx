@@ -13,7 +13,7 @@ export function DialogContent({ children, className }: { children: ReactNode; cl
       <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#10231c]/45 backdrop-blur-[3px] data-[state=open]:animate-fade-in" />
       <DialogPrimitive.Content className={cn("fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-white/60 bg-white p-6 shadow-2xl outline-none", className)}>
         {children}
-        <DialogPrimitive.Close className="absolute right-4 top-4 rounded-lg p-1.5 text-[#718078] transition hover:bg-[#f0f3f1] hover:text-[#24352e]" aria-label="Close"><X className="size-4" /></DialogPrimitive.Close>
+        <DialogPrimitive.Close className="absolute right-4 top-4 rounded-full p-1.5 text-[#718078] transition hover:bg-[#f0f3f1] hover:text-[#24352e]" aria-label="Close"><X className="size-4" /></DialogPrimitive.Close>
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
   );

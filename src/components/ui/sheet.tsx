@@ -23,7 +23,7 @@ export function SheetContent({ title, description, children, closeDisabled }: {
         <header className="relative shrink-0 border-b border-[#e3e9e5] px-5 py-5 pr-14 sm:px-6 sm:pr-16">
           <DialogPrimitive.Title ref={heading} tabIndex={-1} className="font-display text-xl font-semibold text-[#17271f] outline-none">{title}</DialogPrimitive.Title>
           {description && <DialogPrimitive.Description className="mt-1 text-sm leading-6 text-[#65736b]">{description}</DialogPrimitive.Description>}
-          <SheetClose disabled={closeDisabled} className="absolute right-4 top-4 grid size-9 place-items-center rounded-lg text-[#52635a] hover:bg-[#f0f3f1] focus-visible:outline-2 focus-visible:outline-[var(--brand)] disabled:opacity-50" aria-label="Close sheet">
+          <SheetClose disabled={closeDisabled} className="absolute right-4 top-4 grid size-9 place-items-center rounded-full text-[#52635a] hover:bg-[#f0f3f1] focus-visible:outline-2 focus-visible:outline-[var(--brand)] disabled:opacity-50" aria-label="Close sheet">
             <X className="size-4" />
           </SheetClose>
         </header>

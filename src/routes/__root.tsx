@@ -1,3 +1,4 @@
+import { AppToasts } from "@/components/app-toasts";
 import type { ReactNode } from "react";
 import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
 import "@fontsource-variable/outfit";
@@ -41,6 +42,7 @@ function RootDocument({ children }: { children: ReactNode }) {
       <head><HeadContent /></head>
       <body>
         {children}
+        <AppToasts />
         <Scripts />
       </body>
     </html>
