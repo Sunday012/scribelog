@@ -12,7 +12,7 @@ import { Button } from "./ui/button";
 import { PillSelect } from "./ui/pill-select";
 
 type Invitation = { email: string | null; code: string; link: string; workspace: string };
-const fieldClass = "mt-1 block h-11 w-full rounded-full border border-[#dbe3dd] bg-white px-4 text-sm focus-visible:outline-[var(--brand)]";
+const fieldClass = "mt-1.5 block h-11 w-full rounded-full border border-[#dbe3dd] bg-white px-4 text-sm focus-visible:outline-[var(--brand)]";
 
 export function WorkspaceSettings() {
   if (import.meta.env.VITE_SCRIBELOG_CONNECTED_ONBOARDING === "true") return <ConnectedWorkspaceSettings />;
@@ -175,6 +175,8 @@ export function InviteForm({ targets, tiers, preview, onCreated, connected = fal
   const tierOptions = [...new Set([...tiers, ...targets.map(({ level }) => level)].map(workspaceLevelLabel))];
   const matchingTargets = targets.filter(({ level }) => workspaceLevelLabel(level) === tier);
   const selectedTarget = lockToWorkspace ? (targets.length === 1 ? targets[0] : undefined) : matchingTargets.find(({ code }) => code === target);
+  const allowTierSelection = selectedTarget?.role === "owner";
+  const hasSetupTier = childLevels?.some(({ id }) => id === setupLevelId);
 
   const selectedCode = selectedTarget?.code;
   useEffect(() => {
@@ -186,18 +188,18 @@ export function InviteForm({ targets, tiers, preview, onCreated, connected = fal
     void invitationApi<{ levels: HierarchyLevel[]; parentLevelIndex: number }>(`/api/workspaces/${encodeURIComponent(selectedCode)}/organisation`)
       .then(({ levels, parentLevelIndex }) => {
         if (!active) return;
-        const next = parentLevelIndex < 0 ? undefined : levels[parentLevelIndex + 1];
-        setChildLevels(next ? [next] : []);
-        setSetupLevelId(next?.id ?? "");
+        const available = parentLevelIndex < 0 ? [] : levels.slice(parentLevelIndex + 1, allowTierSelection ? undefined : parentLevelIndex + 2);
+        setChildLevels(available);
+        setSetupLevelId(available.length === 1 ? available[0].id : "");
       }).catch((failure) => {
         if (active) setStructureError(failure instanceof Error ? failure.message : "Couldn’t load church tiers.");
       });
     return () => { active = false; };
-  }, [churchSetup, selectedCode]);
+  }, [churchSetup, selectedCode, allowTierSelection]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (preview || busy || !selectedTarget || (churchSetup && !setupLevelId)) return;
+    if (preview || busy || !selectedTarget || (churchSetup && !hasSetupTier)) return;
     setBusy(true);
     setInvite(null);
     try {
@@ -242,10 +244,10 @@ export function InviteForm({ targets, tiers, preview, onCreated, connected = fal
     <form onSubmit={submit}>
       <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2 lg:gap-x-6">
         {!lockToWorkspace && <>
-        <PillSelect label="Tier" required disabled={busy} value={tier} placeholder="Choose a tier"
+        <PillSelect label={churchSetup ? "Parent tier" : "Tier"} required disabled={busy} value={tier} placeholder="Choose a tier"
           onValueChange={(value) => { setTier(value); setTarget(""); setInvite(null); }}
           options={tierOptions.map((value) => ({ value, label: value }))} />
-        <PillSelect label="Workspace" required disabled={busy || !matchingTargets.length} value={selectedTarget?.code ?? ""}
+        <PillSelect label={churchSetup ? "Parent workspace" : "Workspace"} required disabled={busy || !matchingTargets.length} value={selectedTarget?.code ?? ""}
           placeholder={!tier ? "Choose a tier first" : matchingTargets.length ? "Choose a workspace" : "No workspaces available"}
           onValueChange={(value) => { setTarget(value); setInvite(null); }}
           options={matchingTargets.map(({ code, name }) => ({ value: code, label: name }))} />
@@ -266,18 +268,22 @@ export function InviteForm({ targets, tiers, preview, onCreated, connected = fal
             { value: "existing", label: "Manage the selected workspace" },
             { value: "new", label: "Set up a new church" },
           ]} />}
-        {churchSetup && selectedTarget && <div className="sm:col-span-2">
-          {childLevels?.[0] && <p className="text-sm font-semibold">Next tier: {childLevels[0].name}</p>}
-          {childLevels?.[0] && <p className="mt-1 text-sm text-[#65736b]">The invited admin will manage the church they create under {selectedTarget.name}.</p>}
-          {!childLevels && !structureError && <p role="status" className="text-sm text-[#65736b]">Loading the next tier…</p>}
-          {structureError && <p role="alert" className="mt-2 text-sm text-red-700">{structureError}</p>}
-          {childLevels?.length === 0 && <p className="text-sm text-[#65736b]">There’s no next tier below this workspace. You can’t send a setup invitation from here.</p>}
-        </div>}
-        {codeOnly
-          ? <p className="text-sm text-[#65736b] sm:col-span-2">Share this single-use code privately. Anyone with the code and a verified account can claim the selected access.</p>
-          : <label className="text-sm font-medium">Recipient email<input className={fieldClass} type="email" required maxLength={254} value={email} onChange={(event) => { setEmail(event.target.value); setInvite(null); }} /></label>}
+        {!codeOnly && <label className="text-sm font-medium">Recipient email<input className={fieldClass} type="email" required maxLength={254} value={email} onChange={(event) => { setEmail(event.target.value); setInvite(null); }} /></label>}
+        {churchSetup && selectedTarget && <>
+          {!!childLevels?.length && <>
+            {allowTierSelection ? <PillSelect label="New church tier" required disabled={busy} value={setupLevelId} placeholder="Choose a tier"
+              onValueChange={(value) => { setSetupLevelId(value); setInvite(null); }}
+              options={childLevels.map(({ id, name }) => ({ value: id, label: name }))} />
+              : <p className="text-sm font-semibold sm:col-span-2">Next tier: {childLevels[0].name}</p>}
+            <p className="text-sm text-[#65736b] sm:col-span-2">The invited admin will manage the church they create under {selectedTarget.name}.</p>
+          </>}
+          {!childLevels && !structureError && <p role="status" className="text-sm text-[#65736b] sm:col-span-2">Loading church tiers…</p>}
+          {structureError && <p role="alert" className="text-sm text-red-700 sm:col-span-2">{structureError}</p>}
+          {childLevels?.length === 0 && <p className="text-sm text-[#65736b] sm:col-span-2">There are no tiers below this workspace. You can’t send a setup invitation from here.</p>}
+        </>}
+        {codeOnly && <p className="text-sm text-[#65736b] sm:col-span-2">Share this single-use code privately. Anyone with the code and a verified account can claim the selected access.</p>}
         <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-          <Button type="submit" disabled={preview || busy || !selectedTarget || (churchSetup && !setupLevelId)} className="w-fit">{busy ? "Generating…" : codeOnly ? "Generate code" : "Create invitation"}</Button>
+          <Button type="submit" disabled={preview || busy || !selectedTarget || (churchSetup && !hasSetupTier)} className="w-fit">{busy ? "Generating…" : codeOnly ? "Generate code" : "Create invitation"}</Button>
           {preview && <p className="text-sm text-[#65736b]">Invitation codes are available in connected workspaces.</p>}
         </div>
       </fieldset>
