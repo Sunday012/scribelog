@@ -43,6 +43,7 @@ export function OnboardingPage() {
   const [finishStep, setFinishStep] = useState<"profile" | "invite" | "welcome">("profile");
   const [createdChurch, setCreatedChurch] = useState<WorkspaceIdentity | null>(null);
 
+  const [checkingSession, setCheckingSession] = useState(connected);
   const [connectedUser, setConnectedUser] = useState<InvitationUser | null>(null);
   const [checkout, setCheckout] = useState<CheckoutConfig>();
   const [checkoutReturned, setCheckoutReturned] = useState(false);
@@ -86,7 +87,9 @@ export function OnboardingPage() {
         }
       }
     }).catch(() => {
-      if (active) setError("Couldn’t check the staging session. Refresh and try again.");
+      if (active) setError("Couldn’t check your sign-in session. Refresh and try again.");
+    }).finally(() => {
+      if (active) setCheckingSession(false);
     });
     return () => { active = false; };
   }, []);
@@ -194,12 +197,9 @@ export function OnboardingPage() {
     try {
       if (connected && !preview) {
         if (step === 0) {
-          if (!connectedUser) {
-            setAccountMode("signin");
-            go(1);
-            return;
-          }
-          await invitationApi<{ valid: true }>(onboardingApi + "/verify", { method: "POST", body: { code: code.trim() } });
+          if (!connectedUser) throw new Error("Sign in with your purchase email to verify your activation code.");
+          const result = await invitationApi<{ valid: boolean }>(onboardingApi + "/verify", { method: "POST", body: { code: code.trim() } });
+          if (result?.valid !== true) throw new Error("We couldn’t verify this activation code. Check the code and try again.");
           go(2);
         } else if (step === 1) {
           await connectedAccount();
@@ -307,32 +307,11 @@ export function OnboardingPage() {
         <div className="border-b border-white/10 p-5 sm:p-8">
           {step === 0 && <KeyRound className="mb-4 size-6 text-[#e1bb72]" />}
           <h1 className="text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">{title}</h1>
-          <p className="mt-2 text-sm leading-6 text-[#acbcb2]">{preview && step === 1 ? "Enter a display name for the local preview." : current.description}</p>
+          <p className="mt-2 text-sm leading-6 text-[#acbcb2]">{preview && step === 1 ? "Enter a display name for the local preview." : connected && step === 0 ? "Use the activation code issued after payment. Sign in with the email you used to pay." : current.description}</p>
           {preview && <p className="mt-3 text-sm text-[#e1bb72]">Setup preview</p>}
         </div>
         <form onSubmit={submit} className="space-y-5 p-5 sm:p-8">
           {step === 0 && <>
-            <div className="rounded-xl border border-[#3b5546] bg-[#1a3027] px-4 py-3">
-              <p className="text-sm font-semibold text-[#eef3ed]">Setting up a new church?</p>
-              <p className="mt-1 text-sm leading-5 text-[#acbcb2]">{connected ? "Only new church owners need to pay. Have an invitation code instead? Join your church without paying." : "This form is for people who already have an activation code. Online checkout isn’t open yet."}</p>
-              {connected && <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-                {(!connectedUser || (checkout?.enabled && checkout.codeOnboarding)) && <button type="button" disabled={busy} onClick={() => void checkoutAction("start")}
-                  className="rounded-lg border border-[#947d48] bg-[#e1bb72]/10 px-3.5 py-2.5 text-sm font-semibold text-[#f3d58e] hover:bg-[#e1bb72]/20 disabled:opacity-60">
-                  {connectedUser ? "Open sandbox checkout" : "Create an account to get started"}
-                </button>}
-                {!connectedUser && <button type="button" disabled={busy} onClick={() => { setAccountMode("signin"); go(1); }} className="text-sm text-[#e1bb72] underline">Sign in</button>}
-                {!!connectedUser && (checkout?.enabled && checkout.codeOnboarding) && !code && <button type="button" disabled={busy} onClick={() => void checkoutAction("code")} className="text-sm text-[#e1bb72] underline">
-                  {checkoutReturned ? "Verify sandbox payment and get code" : "Already paid? Get your code"}
-                </button>}
-                <a href="/invite" className="text-sm text-[#e1bb72] underline">I have an invitation code</a>
-              </div>}
-              {connected && (checkout?.enabled && checkout.codeOnboarding) && <p className="mt-2 text-xs text-[#acbcb2]">Sandbox only. No real payment is collected.</p>}
-              {connected && connectedUser && checkout && !checkout.enabled && <p className="mt-2 text-xs text-[#acbcb2]">Sandbox checkout isn’t available for this account.</p>}
-              {connected && checkout?.enabled && !checkout.codeOnboarding && <p className="mt-2 text-xs text-[#acbcb2]">Code-based checkout isn’t ready on staging yet.</p>}
-              <a href="/pricing" className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#947d48] bg-[#e1bb72]/10 px-3.5 text-sm font-semibold text-[#f3d58e] hover:bg-[#e1bb72]/20 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e1bb72]">
-                View pricing <ArrowRight aria-hidden="true" className="size-3.5" />
-              </a>
-            </div>
             <AccessField label="Activation code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="Enter the code you received" required maxLength={120} autoComplete="off" spellCheck={false} />
             {(!connected || connectedUser) && <AccessField label="Purchase email" type="email" value={email} readOnly={connected} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" maxLength={254} />}
           </>}
@@ -354,7 +333,7 @@ export function OnboardingPage() {
           {step === 4 && <p className="break-all text-sm text-[#e1bb72]">{email}</p>}
           {error && <p role="alert" className="rounded-lg bg-[#592b26] p-3 text-sm text-[#ffe3da]">{error}</p>}
           {notice && <p role="status" className="text-sm text-[#d5e4da]">{notice}</p>}
-          <button type="submit" disabled={busy} className={accessActionClass}>
+          <button type="submit" disabled={busy || (step === 0 && checkingSession)} className={accessActionClass}>
             {busy ? <><LoaderCircle className="size-4 motion-safe:animate-spin" />Please wait…</> : <>{action}<ArrowRight className="size-4" /></>}
           </button>
           {connected && !preview && step === 1 && <button type="button" disabled={busy} onClick={() => { setAccountMode(accountMode === "signin" ? "signup" : "signin"); setPassword(""); setError(""); setNotice(""); }} className="text-sm text-[#e1bb72] underline">
@@ -364,6 +343,35 @@ export function OnboardingPage() {
           {step === 4 && <button type="button" onClick={resend} disabled={busy || confirmedAccount} className="text-sm text-[#e1bb72] hover:underline disabled:opacity-60">Resend confirmation email</button>}
         </form>
       </section>
+      {step === 0 && (
+        <div className="mt-5 space-y-4 rounded-xl border border-white/10 px-5 py-4 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
+            <a href="/pricing" className="inline-flex items-center gap-2 text-sm font-semibold text-[#f3d58e] hover:underline underline-offset-4">
+              View pricing <ArrowRight aria-hidden="true" className="size-3.5" />
+            </a>
+            {connected && <a href="/invite" className="text-sm text-[#d5e4da] hover:underline underline-offset-4">I have an invitation code</a>}
+          </div>
+          {connected && !checkingSession && !connectedUser && (
+            <div className="flex flex-wrap gap-x-5 gap-y-2 border-t border-white/10 pt-3 text-sm">
+              <button type="button" disabled={busy} onClick={() => { setAccountMode("signup"); go(1); }} className="text-[#e1bb72] underline underline-offset-4">Create account</button>
+              <button type="button" disabled={busy} onClick={() => { setAccountMode("signin"); go(1); }} className="text-[#e1bb72] underline underline-offset-4">Sign in</button>
+            </div>
+          )}
+          {connected && connectedUser && checkout?.enabled && checkout.codeOnboarding && (
+            <div className="space-y-2 border-t border-white/10 pt-3">
+              <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+                <button type="button" disabled={busy} onClick={() => void checkoutAction("start")} className="text-[#e1bb72] underline underline-offset-4">Open sandbox checkout</button>
+                {!code && <button type="button" disabled={busy} onClick={() => void checkoutAction("code")} className="text-[#e1bb72] underline underline-offset-4">
+                  {checkoutReturned ? "Verify sandbox payment and get code" : "Already paid? Get your code"}
+                </button>}
+              </div>
+              <p className="text-xs text-[#acbcb2]">Sandbox only. No real payment is collected.</p>
+            </div>
+          )}
+          {connected && connectedUser && checkout && !checkout.enabled && <p className="text-xs text-[#acbcb2]">Sandbox checkout isn’t available for this account.</p>}
+          {connected && checkout?.enabled && !checkout.codeOnboarding && <p className="text-xs text-[#acbcb2]">Code-based checkout isn’t ready on staging yet.</p>}
+        </div>
+      )}
       {step === 0 && !connected && <a href="/workspace-invitations" className="mt-6 block w-fit text-sm text-[#d8c194] underline underline-offset-4">Connected workspace portal</a>}
       {step === 0 && !connected && !isSupabaseConfigured && <button type="button" onClick={() => { setPreview(true); go(1); }} className="mt-6 text-sm text-[#d8c194] underline underline-offset-4">Preview onboarding without an account</button>}
     </AccessLayout>
