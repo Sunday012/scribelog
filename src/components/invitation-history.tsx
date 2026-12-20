@@ -1,10 +1,12 @@
 import { toast } from "sonner";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Copy } from "lucide-react";
 import { workspaceLevelLabel } from "@/lib/display-labels";
 import { invitationApi, type InvitationRecord, type InvitationHistoryResult } from "@/lib/invitation-api";
 import { supabase } from "@/lib/supabase";
 import type { WorkspaceIdentity } from "@/lib/data";
 import { Button } from "./ui/button";
+import { Dialog, DialogContent, DialogHeader } from "./ui/dialog";
 import { PillSelect } from "./ui/pill-select";
 
 const pageSize = 20;
@@ -31,6 +33,13 @@ function InvitationList({ workspace, connected }: { workspace: string; connected
   const [result, setResult] = useState<{ records: InvitationRecord[]; hasMore: boolean; request: string }>();
   const [error, setError] = useState("");
   const [revoking, setRevoking] = useState("");
+  const [copying, setCopying] = useState("");
+  const [manualCode, setManualCode] = useState("");
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const request = `${page}:${refresh}`;
 
   useEffect(() => {
@@ -56,7 +65,7 @@ function InvitationList({ workspace, connected }: { workspace: string; connected
   }, [workspace, page, request, connected]);
 
   async function revoke(id: string) {
-    if (revoking) return;
+    if (revoking || copying) return;
     setError("");
     setRevoking(id);
     try {
@@ -76,6 +85,28 @@ function InvitationList({ workspace, connected }: { workspace: string; connected
     }
   }
 
+  async function copyCode(id: string) {
+    if (copying || revoking) return;
+    setCopying(id);
+    try {
+      const { code } = await invitationApi<{ code: string }>(
+        `/api/workspaces/${encodeURIComponent(workspace)}/invitations/${encodeURIComponent(id)}/copy-code`,
+        { method: "POST", body: {} },
+      );
+      if (!mounted.current) return;
+      try {
+        await navigator.clipboard.writeText(code);
+        if (mounted.current) toast.success("Invitation code copied.");
+      } catch {
+        if (mounted.current) setManualCode(code);
+      }
+    } catch (failure) {
+      if (mounted.current) toast.error(failure instanceof Error ? failure.message : "Could not copy the invitation code.");
+    } finally {
+      if (mounted.current) setCopying("");
+    }
+  }
+
   const records = result?.request === request ? result.records : undefined;
   const hasMore = result?.request === request && result.hasMore;
   return <>
@@ -87,15 +118,29 @@ function InvitationList({ workspace, connected }: { workspace: string; connected
         <div className="min-w-0">
           <p className="break-all text-sm font-semibold">{record.email ?? "Code only"} · {record.setup_level_id ? `Admin setup${record.setup_tier ? " · " + record.setup_tier : ""}` : record.role === "admin" ? "Admin" : "Member"}</p>
           <p className="text-xs text-[#65736b]">Created {dateFormat.format(new Date(record.created_at))} · Expires {dateFormat.format(new Date(record.expires_at))}</p>
+          {connected && record.status === "Active" && record.can_copy === false &&
+            <p className="mt-1 text-xs text-[#65736b]">This older code wasn’t saved for copying.</p>}
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           <span className={record.status === "Active" ? "rounded-full bg-[var(--brand-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--brand)]" : "rounded-full bg-[#eef1ee] px-2.5 py-1 text-xs font-semibold text-[#52635a]"}>{record.status}</span>
-          {record.status === "Active" && <Button type="button" variant="outline" disabled={!!revoking} onClick={() => void revoke(record.id)}>
+          {connected && record.status === "Active" && record.can_copy && <Button type="button" variant="outline" disabled={!!revoking || !!copying} onClick={() => void copyCode(record.id)}>
+            <Copy aria-hidden="true" className="size-4" />{copying === record.id ? "Copying…" : "Copy code"}
+          </Button>}
+          {record.status === "Active" && <Button type="button" variant="outline" disabled={!!revoking || !!copying} onClick={() => void revoke(record.id)}>
             {revoking === record.id ? "Revoking…" : "Revoke"}
           </Button>}
         </div>
       </li>)}
     </ul>}
+    {manualCode && <Dialog open onOpenChange={(open) => { if (!open) setManualCode(""); }}>
+      <DialogContent>
+        <DialogHeader title="Copy invitation code" description="Automatic copying was blocked. Select and copy this code, then share it privately." />
+        <label className="block text-sm font-medium">Invitation code
+          <input readOnly value={manualCode} onFocus={(event) => event.currentTarget.select()}
+            className="mt-1 w-full rounded-lg border border-[#dfe6e1] p-2 font-mono text-sm" />
+        </label>
+      </DialogContent>
+    </Dialog>}
     {(page > 0 || hasMore) && <div className="flex gap-2">
       <Button variant="outline" disabled={page === 0} onClick={() => setPage((value) => value - 1)}>Previous</Button>
       <Button variant="outline" disabled={!hasMore} onClick={() => setPage((value) => value + 1)}>Next</Button>

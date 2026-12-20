@@ -8,6 +8,7 @@ export type InvitationRecord = {
   role: "viewer" | "admin";
   setup_level_id?: string | null;
   setup_tier?: string;
+  can_copy?: boolean;
   created_at: string;
   expires_at: string;
   status: "Active" | "Used" | "Expired" | "Revoked" | "Inactive";
