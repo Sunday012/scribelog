@@ -26,10 +26,10 @@ export const staffActions: Record<string, string> = {
   retirement: "Add retirement record",
 };
 
-export function StaffCategories({ level, workflows, peopleCount, loading, unavailable }: {
+export function StaffCategories({ level, workflows, counts, loading, unavailable }: {
   level: string;
   workflows: WorkflowDefinition[];
-  peopleCount: number;
+  counts: Record<string, number>;
   loading: boolean;
   unavailable: boolean;
 }) {
@@ -49,7 +49,7 @@ export function StaffCategories({ level, workflows, peopleCount, loading, unavai
           className="panel group flex min-h-32 flex-col gap-3 p-4 text-left transition-colors hover:border-[var(--brand)]! focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]">
           <span className="flex items-start justify-between gap-2">
             <span aria-hidden="true" className="grid size-9 place-items-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]"><Icon className="size-[17px]" /></span>
-            {!loading && !unavailable && <span aria-hidden="true" className="rounded-full bg-[#eff3ef] px-2 py-0.5 text-xs font-semibold text-[#52635a]">{peopleCount}</span>}
+            {!loading && !unavailable && <span aria-hidden="true" className="rounded-full bg-[#eff3ef] px-2 py-0.5 text-xs font-semibold text-[#52635a]">{counts[id] ?? 0}</span>}
           </span>
           <span className="flex min-w-0 items-end justify-between gap-2">
             <span>

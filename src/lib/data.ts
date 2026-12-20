@@ -120,11 +120,12 @@ export const workspaces: WorkspaceIdentity[] = [
   { name: "Grace Community Branch", level: "Branch", code: "SL-BR-2048", role: "Branch administrator", administrator: "Grace Oluwaseun", email: "branch@scribelog.demo" },
 ];
 
-export function navigationFor(context: WorkspaceIdentity) {
+export function navigationFor(context: WorkspaceIdentity, connected = false) {
   const scope = context.scope;
   const hidden = new Set(scope === "individual"
     ? ["Organisation", "People", "Staff & roles", "Ministry plan", "Attendance", "Finance", "Assets", "Meetings", "Sanctions", "Reports & returns", "Activity audit"]
     : scope === "congregation" ? ["Sanctions", "Activity audit"] : []);
+  if (connected && context.role === "viewer") hidden.add("Activity audit");
   return navigation.map((group) => ({
     ...group,
     items: group.items.filter((item) => !hidden.has(item.label)),

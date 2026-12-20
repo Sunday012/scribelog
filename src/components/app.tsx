@@ -52,7 +52,7 @@ export function App({ requiredLevel, staffRoute = false, staffWorkflow }: {
 }) {
   const { activePage: savedPage, accent, workspace, authSession, sidebarOpen, setActivePage, setAccent, setSidebarOpen } = useAppStore();
   const navigate = useNavigate();
-  const workspaceNavigation = useMemo(() => navigationFor(workspace), [workspace]);
+  const workspaceNavigation = useMemo(() => navigationFor(workspace, connectedWorkspaceEnabled), [workspace]);
   const requestedPage = staffRoute ? "Staff & roles" : savedPage;
   const activePage = workspaceNavigation.some((group) => group.items.some((item) => item.label === requestedPage)) ? requestedPage : "Overview";
   const selectPage = (page: string) => {
@@ -208,9 +208,7 @@ export function App({ requiredLevel, staffRoute = false, staffWorkflow }: {
           {activePage === "Overview" ? <Overview onCreate={() => setCreateOpen(true)} />
             : activePage === "Settings" ? <WorkspaceSettings key={workspace.code} />
             : connectedWorkspaceEnabled && activePage === "Organisation" ? <ConnectedOrganisation key={workspace.code} workspace={workspace} />
-            : connectedWorkspaceEnabled && activePage === "People" ? <ModulePage key={`people-${workspace.code}`} page="People" connectedPeople />
-            : connectedWorkspaceEnabled ? <section className="panel p-5 text-sm leading-6 text-[#52635a]"><h2 className="mb-1 font-display text-lg font-semibold text-[#213229]">{activePage}</h2><p>Records for this section aren’t connected to the staging database yet.</p></section>
-            : <ModulePage key={`${activePage}-${workspace.code}-${staffWorkflow ?? ""}`} page={activePage} staffWorkflow={staffWorkflow} />}
+            : <ModulePage key={`${activePage}-${workspace.code}-${staffWorkflow ?? ""}`} page={activePage} staffWorkflow={staffWorkflow} connectedRecords={connectedWorkspaceEnabled} />}
         </main>
       </div>
 
