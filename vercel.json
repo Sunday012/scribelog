@@ -4,23 +4,23 @@
   "rewrites": [
     {
       "source": "/api/auth/:path*",
-      "destination": "https://fe1zf5f1cp6x079vqsq7wd49.fra.prisma.build/api/auth/:path*"
+      "destination": "https://jo18ojal9cngk5tkmt2jji2a.fra.prisma.build/api/auth/:path*"
     },
     {
       "source": "/api/workspaces",
-      "destination": "https://fe1zf5f1cp6x079vqsq7wd49.fra.prisma.build/api/workspaces"
+      "destination": "https://jo18ojal9cngk5tkmt2jji2a.fra.prisma.build/api/workspaces"
     },
     {
       "source": "/api/workspaces/:path*",
-      "destination": "https://fe1zf5f1cp6x079vqsq7wd49.fra.prisma.build/api/workspaces/:path*"
+      "destination": "https://jo18ojal9cngk5tkmt2jji2a.fra.prisma.build/api/workspaces/:path*"
     },
     {
       "source": "/api/activation/sandbox/:path*",
-      "destination": "https://fe1zf5f1cp6x079vqsq7wd49.fra.prisma.build/api/activation/sandbox/:path*"
+      "destination": "https://jo18ojal9cngk5tkmt2jji2a.fra.prisma.build/api/activation/sandbox/:path*"
     },
     {
       "source": "/api/invitations/redeem",
-      "destination": "https://fe1zf5f1cp6x079vqsq7wd49.fra.prisma.build/api/invitations/redeem"
+      "destination": "https://jo18ojal9cngk5tkmt2jji2a.fra.prisma.build/api/invitations/redeem"
     }
   ]
 }
