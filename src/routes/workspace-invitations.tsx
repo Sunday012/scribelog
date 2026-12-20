@@ -8,7 +8,6 @@ import { AccessField, AccessLayout, accessActionClass, accessPanelClass } from "
 import { InvitationHistory } from "@/components/invitation-history";
 import { normalizeInvitationCode } from "@/lib/invitation-code";
 import { SandboxActivation } from "@/components/sandbox-activation";
-import { PhoneSignIn } from "@/components/phone-sign-in";
 import { Button } from "@/components/ui/button";
 import { InviteForm } from "@/components/workspace-settings";
 import type { WorkspaceIdentity } from "@/lib/data";
@@ -217,7 +216,7 @@ function WorkspaceInvitations() {
 }
 
 function InvitationSignIn({ onSignedIn, initialError }: { onSignedIn: () => Promise<void>; initialError: string }) {
-  const [method, setMethod] = useState<"signin" | "signup" | "phone">("signin");
+  const [method, setMethod] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
@@ -254,18 +253,17 @@ function InvitationSignIn({ onSignedIn, initialError }: { onSignedIn: () => Prom
         <h1 className="text-2xl font-semibold tracking-tight">Workspace invitations</h1>
         <p className="mt-2 text-sm text-[#acbcb2]">Sign in to manage invitations or redeem a code.</p>
       </div>
-      {method === "phone" ? <PhoneSignIn connected onVerified={onSignedIn} /> : <form onSubmit={submit} className="space-y-4 p-5 sm:p-8">
+      <form onSubmit={submit} className="space-y-4 p-5 sm:p-8">
         {method === "signup" && <AccessField label="Name" autoComplete="name" required value={name} onChange={(event) => setName(event.target.value)} />}
         <AccessField label="Email address" type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} />
         <AccessField label="Password" type="password" autoComplete={method === "signup" ? "new-password" : "current-password"} required minLength={method === "signup" ? 8 : undefined} value={password} onChange={(event) => setPassword(event.target.value)} />
         {error && <p role="alert" className="text-sm text-[#ffe3da]">{error}</p>}
         {notice && <p role="status" className="text-sm text-[#acbcb2]">{notice}</p>}
         <button type="submit" disabled={busy} className={accessActionClass}>{busy ? "Please wait…" : method === "signup" ? "Create account" : "Sign in"}</button>
-      </form>}
+      </form>
       <div className="flex flex-wrap gap-4 px-5 pb-5 text-sm text-[#e1bb72] sm:px-8 sm:pb-8">
         {method !== "signin" && <button type="button" onClick={() => { setMethod("signin"); setError(""); }} className="hover:underline">Sign in with email</button>}
         {method !== "signup" && <button type="button" onClick={() => { setMethod("signup"); setError(""); }} className="hover:underline">Create an account</button>}
-        {method !== "phone" && <button type="button" onClick={() => { setMethod("phone"); setError(""); }} className="hover:underline">Use a phone number</button>}
       </div>
     </section>
   </AccessLayout>;

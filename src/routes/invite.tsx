@@ -2,7 +2,6 @@ import { connectedDashboardUrl } from "@/lib/connected-workspace";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { AccessField, AccessLayout, accessActionClass, accessPanelClass } from "@/components/access-layout";
-import { PhoneSignIn } from "@/components/phone-sign-in";
 import { AccessTransition, enterDashboard, workspaceFirstName } from "@/components/access-transition";
 import { getAuthenticatedWorkspaces, signInWithSupabase, supabase } from "@/lib/supabase";
 import { invitationApi } from "@/lib/invitation-api";
@@ -16,11 +15,18 @@ export const Route = createFileRoute("/invite")({
 
 const connected = import.meta.env.VITE_SCRIBELOG_CONNECTED_ONBOARDING === "true";
 
+async function verifyInvitationCode(code: string) {
+  const result = await invitationApi<{ valid: boolean }>("/api/invitations/verify", {
+    method: "POST", body: { code },
+  });
+  if (result?.valid !== true) throw new Error("Couldn’t verify this invitation code. Try again.");
+}
+
 function AcceptInvitation() {
   const signIn = useAppStore((state) => state.signIn);
   const [token, setToken] = useState<string | null>(null);
   const [typedCode, setTypedCode] = useState("");
-  const [usePhone, setUsePhone] = useState(false);
+  const [checkingCode, setCheckingCode] = useState(false);
   const [signup, setSignup] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -32,7 +38,22 @@ function AcceptInvitation() {
 
   useEffect(() => {
     const value = new URLSearchParams(window.location.hash.slice(1)).get("invitation");
-    setToken(normalizeInvitationCode(value, connected) ?? "");
+    const code = normalizeInvitationCode(value, connected);
+    if (!connected || !code) {
+      setToken(code ?? "");
+      if (value && !code) setError("Enter the complete invitation code.");
+      return;
+    }
+    let active = true;
+    setTypedCode(value ?? "");
+    void verifyInvitationCode(code).then(() => {
+      if (active) setToken(code);
+    }).catch((failure) => {
+      if (!active) return;
+      setToken("");
+      setError(failure instanceof Error ? failure.message : "Couldn’t verify this invitation code. Try again.");
+    });
+    return () => { active = false; };
   }, []);
 
   async function join(existingSession = false) {
@@ -85,7 +106,7 @@ function AcceptInvitation() {
         if (result.error) throw result.error;
       }
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error("Sign in with a verified email address or phone number.");
+      if (!user) throw new Error("Sign in with a verified email address.");
       const { data: workspaceCode, error: failure } = await supabase.rpc("accept_workspace_invitation", { p_token: token });
       if (failure) throw new Error(failure.message);
       const memberships = await getAuthenticatedWorkspaces();
@@ -102,6 +123,28 @@ function AcceptInvitation() {
     }
   }
 
+  async function submitCode(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (checkingCode) return;
+    const code = normalizeInvitationCode(typedCode, connected);
+    if (!code) { setError("Enter the complete invitation code."); return; }
+    setError("");
+    setCheckingCode(true);
+    try {
+      if (connected) {
+        await verifyInvitationCode(code);
+        const url = new URL(window.location.href);
+        url.hash = new URLSearchParams({ invitation: code }).toString();
+        window.history.replaceState(window.history.state, "", url.href);
+      }
+      setToken(code);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Couldn’t verify this invitation code. Try again.");
+    } finally {
+      setCheckingCode(false);
+    }
+  }
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void join();
@@ -114,28 +157,16 @@ function AcceptInvitation() {
       <div className="space-y-2 border-b border-white/10 p-5 sm:p-8">
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Join your church workspace</h1>
         <p className="text-sm leading-6 text-[#acbcb2]">
-          {token ? "Sign in to accept the invitation. If it was issued without an email, you can use your phone number." : "Enter the invitation code shared by your church."}
+          {token ? "Sign in with your email to accept the invitation." : "Enter the invitation code shared by your church."}
         </p>
       </div>
-      {!token && <form className="space-y-4 p-5 sm:p-8" onSubmit={(event) => {
-        event.preventDefault();
-        const value = normalizeInvitationCode(typedCode, connected);
-        if (!value) { setError("Enter the complete invitation code."); return; }
-        setError("");
-        if (connected) {
-          const url = new URL(window.location.href);
-          url.hash = new URLSearchParams({ invitation: value }).toString();
-          window.history.replaceState(window.history.state, "", url.href);
-        }
-        setToken(value);
-      }}>
-        <AccessField label="Invitation code" required autoComplete="off" autoCapitalize={connected ? "characters" : "none"} spellCheck={false} maxLength={connected ? 80 : 64} value={typedCode} onChange={(event) => setTypedCode(event.target.value)} />
+      {!token && <form className="space-y-4 p-5 sm:p-8" onSubmit={submitCode}>
+        <AccessField label="Invitation code" required autoComplete="off" autoCapitalize={connected ? "characters" : "none"} spellCheck={false} maxLength={connected ? 80 : 64} value={typedCode} readOnly={checkingCode} onChange={(event) => { setTypedCode(event.target.value); setError(""); }} />
         {error && <p role="alert" className="text-sm text-[#ffe3da]">{error}</p>}
-        <button type="submit" className={accessActionClass}>Continue</button>
+        <button type="submit" disabled={checkingCode} className={accessActionClass}>{checkingCode ? "Verifying…" : connected ? "Verify invitation code" : "Continue"}</button>
       </form>}
       {!!token && !connected && !supabase && <p role="alert" className="p-5 text-sm text-[#ffe3da] sm:p-8">Invitations are unavailable in this preview.</p>}
-      {!!token && (connected || supabase) && usePhone && <PhoneSignIn connected={connected} createAccount={!connected} onVerified={() => join(true)} />}
-      {!!token && (connected || supabase) && !usePhone && <form className="space-y-4 p-5 sm:p-8" onSubmit={submit}>
+      {!!token && (connected || supabase) && <form className="space-y-4 p-5 sm:p-8" onSubmit={submit}>
         {signup && <AccessField label="Your name" autoComplete="name" required maxLength={100} value={name} onChange={(event) => setName(event.target.value)} />}
         <AccessField label="Email address" type="email" autoComplete="username" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} />
         <AccessField label="Password" type="password" autoComplete={signup ? "new-password" : "current-password"}
@@ -149,12 +180,6 @@ function AcceptInvitation() {
           {signup ? "I already have an account" : "Create an account instead"}
         </button>
       </form>}
-      {!!token && (connected || supabase) && <div className="px-5 pb-5 sm:px-8 sm:pb-8">
-        {usePhone && error && <p role="alert" className="mb-3 text-sm text-[#ffe3da]">{error}</p>}
-        <button type="button" className="text-sm text-[#e1bb72] hover:underline" onClick={() => { setUsePhone(!usePhone); setError(""); }}>
-          {usePhone ? "Use email instead" : "Use a phone number instead"}
-        </button>
-      </div>}
     </section>
   </AccessLayout>;
 }

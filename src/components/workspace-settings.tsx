@@ -235,7 +235,7 @@ export function InviteForm({ targets, tiers, preview, onCreated, connected = fal
           <option value="admin">Admin</option>
         </select></div>
         {codeOnly
-          ? <p className="text-sm text-[#65736b] sm:col-span-2">Share the code privately. The recipient can join with a verified phone number.</p>
+          ? <p className="text-sm text-[#65736b] sm:col-span-2">Share the code privately. It can be redeemed by anyone with a verified email and the code.</p>
           : <label className="text-sm font-medium">Recipient email<input className={fieldClass} type="email" required maxLength={254} value={email} onChange={(event) => { setEmail(event.target.value); setInvite(null); }} /></label>}
         <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
           <Button type="submit" disabled={preview || busy || !selectedTarget} className="w-fit">{busy ? "Generating…" : codeOnly ? "Generate code" : "Create invitation"}</Button>

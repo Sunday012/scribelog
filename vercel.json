@@ -19,6 +19,10 @@
       "destination": "https://jo18ojal9cngk5tkmt2jji2a.fra.prisma.build/api/activation/sandbox/:path*"
     },
     {
+      "source": "/api/invitations/verify",
+      "destination": "https://jo18ojal9cngk5tkmt2jji2a.fra.prisma.build/api/invitations/verify"
+    },
+    {
       "source": "/api/invitations/redeem",
       "destination": "https://jo18ojal9cngk5tkmt2jji2a.fra.prisma.build/api/invitations/redeem"
     }
