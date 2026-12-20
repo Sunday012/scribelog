@@ -46,7 +46,7 @@ function PricingPage() {
       const session = await invitationApi<{ user: InvitationUser } | null>("/api/auth/get-session");
       if (!session?.user) { window.location.assign("/login?sandbox_checkout=1"); return; }
       const config = await invitationApi<{ enabled: boolean; codeOnboarding?: boolean }>("/api/activation/sandbox");
-      if (!config.enabled) throw new Error("Sandbox checkout is only available to the verified staging test account.");
+      if (!config.enabled) throw new Error("Sandbox checkout is only available to approved, verified staging accounts.");
       if (!config.codeOnboarding) throw new Error("The staging backend update isn’t deployed yet. Check back after it’s deployed.");
       const result = await invitationApi<{ checkoutUrl?: string; paymentReady?: boolean; workspaceId?: string }>("/api/activation/sandbox/onboarding/start", { method: "POST", body: {} });
       if (result.workspaceId) { window.location.assign(connectedDashboardUrl(result.workspaceId)); return; }
