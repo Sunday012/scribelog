@@ -1,32 +1,21 @@
-import { connectedDashboardUrl } from "@/lib/connected-workspace";
+import { ConnectedInvitePage } from "@/components/connected-invite-page";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { AccessField, AccessLayout, accessActionClass, accessPanelClass } from "@/components/access-layout";
 import { AccessTransition, enterDashboard, workspaceFirstName } from "@/components/access-transition";
 import { getAuthenticatedWorkspaces, signInWithSupabase, supabase } from "@/lib/supabase";
-import { invitationApi } from "@/lib/invitation-api";
 import { normalizeInvitationCode } from "@/lib/invitation-code";
 import { useAppStore } from "@/store/app-store";
 
 export const Route = createFileRoute("/invite")({
-  component: AcceptInvitation,
+  component: import.meta.env.VITE_SCRIBELOG_CONNECTED_ONBOARDING === "true" ? ConnectedInvitePage : AcceptInvitation,
   head: () => ({ meta: [{ title: "Join a workspace — Scribe Log" }, { name: "robots", content: "noindex" }] }),
 });
-
-const connected = import.meta.env.VITE_SCRIBELOG_CONNECTED_ONBOARDING === "true";
-
-async function verifyInvitationCode(code: string) {
-  const result = await invitationApi<{ valid: boolean }>("/api/invitations/verify", {
-    method: "POST", body: { code },
-  });
-  if (result?.valid !== true) throw new Error("Couldn’t verify this invitation code. Try again.");
-}
 
 function AcceptInvitation() {
   const signIn = useAppStore((state) => state.signIn);
   const [token, setToken] = useState<string | null>(null);
   const [typedCode, setTypedCode] = useState("");
-  const [checkingCode, setCheckingCode] = useState(false);
   const [signup, setSignup] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -38,53 +27,17 @@ function AcceptInvitation() {
 
   useEffect(() => {
     const value = new URLSearchParams(window.location.hash.slice(1)).get("invitation");
-    const code = normalizeInvitationCode(value, connected);
-    if (!connected || !code) {
-      setToken(code ?? "");
-      if (value && !code) setError("Enter the complete invitation code.");
-      return;
-    }
-    let active = true;
-    setTypedCode(value ?? "");
-    void verifyInvitationCode(code).then(() => {
-      if (active) setToken(code);
-    }).catch((failure) => {
-      if (!active) return;
-      setToken("");
-      setError(failure instanceof Error ? failure.message : "Couldn’t verify this invitation code. Try again.");
-    });
-    return () => { active = false; };
+    const code = normalizeInvitationCode(value, false);
+    setToken(code ?? "");
+    if (value && !code) setError("Enter the complete invitation code.");
   }, []);
 
   async function join(existingSession = false) {
-    if (!token || (!connected && !supabase) || busy) return;
+    if (!token || !supabase || busy) return;
     setBusy(true);
     setError("");
     setNotice("");
     try {
-      if (connected) {
-        if (!existingSession && signup) {
-          if (!name.trim()) throw new Error("Enter your name.");
-          await invitationApi("/api/auth/sign-up/email", {
-            method: "POST", body: { name: name.trim(), email: email.trim(), password,
-              callbackURL: new URL("/invite", window.location.origin).href },
-          });
-          setSignup(false);
-          setPassword("");
-          setNotice("Verify your email, then return to this tab or reopen your original invitation link. If you typed a code, you can enter it again.");
-          return;
-        }
-        if (!existingSession) {
-          await invitationApi("/api/auth/sign-in/email", {
-            method: "POST", body: { email: email.trim(), password },
-          });
-        }
-        const { workspaceId } = await invitationApi<{ workspaceId: string }>("/api/invitations/redeem", {
-          method: "POST", body: { code: token },
-        });
-        window.location.replace(connectedDashboardUrl(workspaceId));
-        return;
-      }
       if (!supabase) return;
       if (!existingSession && signup) {
         if (!name.trim()) throw new Error("Enter your name.");
@@ -123,26 +76,12 @@ function AcceptInvitation() {
     }
   }
 
-  async function submitCode(event: FormEvent<HTMLFormElement>) {
+  function submitCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (checkingCode) return;
-    const code = normalizeInvitationCode(typedCode, connected);
+    const code = normalizeInvitationCode(typedCode, false);
     if (!code) { setError("Enter the complete invitation code."); return; }
     setError("");
-    setCheckingCode(true);
-    try {
-      if (connected) {
-        await verifyInvitationCode(code);
-        const url = new URL(window.location.href);
-        url.hash = new URLSearchParams({ invitation: code }).toString();
-        window.history.replaceState(window.history.state, "", url.href);
-      }
-      setToken(code);
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Couldn’t verify this invitation code. Try again.");
-    } finally {
-      setCheckingCode(false);
-    }
+    setToken(code);
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -161,12 +100,12 @@ function AcceptInvitation() {
         </p>
       </div>
       {!token && <form className="space-y-4 p-5 sm:p-8" onSubmit={submitCode}>
-        <AccessField label="Invitation code" required autoComplete="off" autoCapitalize={connected ? "characters" : "none"} spellCheck={false} maxLength={connected ? 80 : 64} value={typedCode} readOnly={checkingCode} onChange={(event) => { setTypedCode(event.target.value); setError(""); }} />
+        <AccessField label="Invitation code" required autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={64} value={typedCode} onChange={(event) => { setTypedCode(event.target.value); setError(""); }} />
         {error && <p role="alert" className="text-sm text-[#ffe3da]">{error}</p>}
-        <button type="submit" disabled={checkingCode} className={accessActionClass}>{checkingCode ? "Verifying…" : connected ? "Verify invitation code" : "Continue"}</button>
+        <button type="submit" className={accessActionClass}>Continue</button>
       </form>}
-      {!!token && !connected && !supabase && <p role="alert" className="p-5 text-sm text-[#ffe3da] sm:p-8">Invitations are unavailable in this preview.</p>}
-      {!!token && (connected || supabase) && <form className="space-y-4 p-5 sm:p-8" onSubmit={submit}>
+      {!!token && !supabase && <p role="alert" className="p-5 text-sm text-[#ffe3da] sm:p-8">Invitations are unavailable in this preview.</p>}
+      {!!token && supabase && <form className="space-y-4 p-5 sm:p-8" onSubmit={submit}>
         {signup && <AccessField label="Your name" autoComplete="name" required maxLength={100} value={name} onChange={(event) => setName(event.target.value)} />}
         <AccessField label="Email address" type="email" autoComplete="username" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} />
         <AccessField label="Password" type="password" autoComplete={signup ? "new-password" : "current-password"}

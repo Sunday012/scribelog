@@ -84,7 +84,7 @@ function InvitationList({ workspace, connected }: { workspace: string; connected
     {!!records?.length && <ul className="divide-y divide-[#e7ece8] rounded-lg border border-[#e7ece8]">
       {records.slice(0, pageSize).map((record) => <li key={record.id} className="flex flex-wrap items-center justify-between gap-3 p-3">
         <div className="min-w-0">
-          <p className="break-all text-sm font-semibold">{record.email ?? "Code only"} · {record.role === "admin" ? "Admin" : "Member"}</p>
+          <p className="break-all text-sm font-semibold">{record.email ?? "Code only"} · {record.setup_level_id ? `Pastor setup${record.setup_tier ? " · " + record.setup_tier : ""}` : record.role === "admin" ? "Admin" : "Member"}</p>
           <p className="text-xs text-[#65736b]">Created {dateFormat.format(new Date(record.created_at))} · Expires {dateFormat.format(new Date(record.expires_at))}</p>
         </div>
         <div className="flex items-center gap-3">

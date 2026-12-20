@@ -4,6 +4,7 @@ import { ArrowRight, Building2, CheckCircle2, CircleAlert, KeyRound, LogOut } fr
 import { ScribeMark } from "@/components/brand-mark";
 import { AccessTransition } from "@/components/access-transition";
 import { workspaceLevelLabel } from "@/lib/display-labels";
+import { EmailVerificationNotice } from "@/components/email-verification-notice";
 import { AccessField, AccessLayout, accessActionClass, accessPanelClass } from "@/components/access-layout";
 import { InvitationHistory } from "@/components/invitation-history";
 import { normalizeInvitationCode } from "@/lib/invitation-code";
@@ -221,20 +222,20 @@ function InvitationSignIn({ onSignedIn, initialError }: { onSignedIn: () => Prom
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [error, setError] = useState(initialError);
-  const [notice, setNotice] = useState("");
+  const [verificationEmail, setVerificationEmail] = useState("");
   const [busy, setBusy] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
-    setNotice("");
     setBusy(true);
     try {
       if (method === "signup") {
         await invitationApi("/api/auth/sign-up/email", {
           method: "POST", body: { name: name.trim(), email: email.trim(), password, callbackURL: new URL("/workspace-invitations", window.location.origin).href },
         });
-        setNotice("Check your email to verify your account, then reopen the invitation or sign in and enter its code.");
+        setVerificationEmail(email.trim());
+        setPassword("");
         setMethod("signin");
       } else {
         await invitationApi("/api/auth/sign-in/email", { method: "POST", body: { email: email.trim(), password } });
@@ -247,6 +248,8 @@ function InvitationSignIn({ onSignedIn, initialError }: { onSignedIn: () => Prom
     }
   }
 
+  if (verificationEmail) return <EmailVerificationNotice email={verificationEmail} returning onContinue={() => setVerificationEmail("")} />;
+
   return <AccessLayout returning>
     <section className={accessPanelClass}>
       <div className="border-b border-white/10 p-5 sm:p-8">
@@ -258,7 +261,6 @@ function InvitationSignIn({ onSignedIn, initialError }: { onSignedIn: () => Prom
         <AccessField label="Email address" type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} />
         <AccessField label="Password" type="password" autoComplete={method === "signup" ? "new-password" : "current-password"} required minLength={method === "signup" ? 8 : undefined} value={password} onChange={(event) => setPassword(event.target.value)} />
         {error && <p role="alert" className="text-sm text-[#ffe3da]">{error}</p>}
-        {notice && <p role="status" className="text-sm text-[#acbcb2]">{notice}</p>}
         <button type="submit" disabled={busy} className={accessActionClass}>{busy ? "Please wait…" : method === "signup" ? "Create account" : "Sign in"}</button>
       </form>
       <div className="flex flex-wrap gap-4 px-5 pb-5 text-sm text-[#e1bb72] sm:px-8 sm:pb-8">

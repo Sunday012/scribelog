@@ -95,7 +95,7 @@ export function App({ requiredLevel, staffRoute = false, staffWorkflow }: {
         if (!active) return;
         if (!workspaces.length) {
           useAppStore.getState().signOut();
-          window.location.replace("/login");
+          window.location.replace("/invite");
           return;
         }
         const state = useAppStore.getState();

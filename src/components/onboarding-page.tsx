@@ -7,6 +7,7 @@ import { isSupabaseConfigured, signInWithSupabase, supabase } from "@/lib/supaba
 import { invitationApi, invitationWorkspaces, type InvitationUser } from "@/lib/invitation-api";
 import { connectedDashboardUrl } from "@/lib/connected-workspace";
 import { useAppStore } from "@/store/app-store";
+import { EmailVerificationNotice } from "./email-verification-notice";
 import { ChurchProfileStep } from "./church-profile-step";
 import { markWorkspaceWelcome } from "./workspace-welcome";
 import { InviteMembersStep } from "./invite-members-step";
@@ -46,6 +47,7 @@ export function OnboardingPage() {
   const [checkingSession, setCheckingSession] = useState(connected);
   const [connectedUser, setConnectedUser] = useState<InvitationUser | null>(null);
   const [checkout, setCheckout] = useState<CheckoutConfig>();
+  const [verificationEmail, setVerificationEmail] = useState("");
   const [checkoutReturned, setCheckoutReturned] = useState(false);
   const [accountMode, setAccountMode] = useState<"signup" | "signin">("signup");
 
@@ -174,7 +176,7 @@ export function OnboardingPage() {
       });
       setPassword("");
       setAccountMode("signin");
-      setNotice("Check your inbox to verify your email, then sign in to continue.");
+      setVerificationEmail(address);
       return;
     }
     await invitationApi("/api/auth/sign-in/email", { method: "POST", body: { email: address, password } });
@@ -273,6 +275,8 @@ export function OnboardingPage() {
   const title = connected && !preview && step === 1 && accountMode === "signin" ? "Sign in to your account" : current.title;
   const stepOrder = connected && !preview ? [1, 0, 2, 3] : [0, 1, 2, 3];
   const currentIndex = step === 4 ? 3 : connected && !connectedUser && step === 0 ? 0 : stepOrder.indexOf(step);
+
+  if (verificationEmail) return <EmailVerificationNotice email={verificationEmail} onContinue={() => setVerificationEmail("")} />;
 
   if (createdChurch) {
     if (finishStep === "welcome") return <AccessTransition firstName={workspaceFirstName(createdChurch.administrator)} />;

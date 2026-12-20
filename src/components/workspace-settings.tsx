@@ -37,7 +37,15 @@ function ConnectedWorkspaceSettings() {
 }
 
 function ConnectedInvitationPanel({ workspace }: { workspace: WorkspaceIdentity }) {
-  const [version, setVersion] = useState(0);
+  const memberships = useAppStore((state) => state.authSession?.workspaces);
+  const [history, setHistory] = useState({ version: 0, workspace: workspace.code });
+  const byId = new Map((memberships ?? []).map((item) => [item.code, item]));
+  const targets = [workspace, ...(memberships ?? []).filter((item) => {
+    if (item.role !== "owner" || item.scope === "individual" || item.code === workspace.code) return false;
+    let parent = item.parentCode;
+    while (parent && parent !== workspace.code) parent = byId.get(parent)?.parentCode;
+    return parent === workspace.code;
+  })];
   if (workspace.role !== "owner" || workspace.scope === "individual") return <section className="panel space-y-2 p-5 sm:p-6">
     <h3 className="font-semibold">Invitations</h3>
     <p className="text-sm text-[#65736b]">{workspace.scope === "individual"
@@ -45,8 +53,9 @@ function ConnectedInvitationPanel({ workspace }: { workspace: WorkspaceIdentity 
       : "Only the workspace owner can create, view, or revoke invitations."}</p>
   </section>;
   return <>
-    <InviteForm connected lockToWorkspace targets={[workspace]} tiers={[]} preview={false} onCreated={() => setVersion((current) => current + 1)} />
-    <InvitationHistory key={version} connected targets={[workspace]} initialWorkspace={workspace.code} />
+    <InviteForm connected allowPastorSetup lockToWorkspace={targets.length === 1} initialWorkspace={workspace.code}
+      targets={targets} tiers={[]} preview={false} onCreated={(code) => setHistory(({ version }) => ({ version: version + 1, workspace: code }))} />
+    <InvitationHistory key={history.version} connected targets={targets} initialWorkspace={history.workspace} />
   </>;
 }
 
@@ -152,13 +161,18 @@ function CreateUnitForm({ levels, parentCode }: { levels: HierarchyLevel[]; pare
   </form>;
 }
 
-export function InviteForm({ targets, tiers, preview, onCreated, connected = false, lockToWorkspace = false }: { targets: WorkspaceIdentity[]; tiers: string[]; preview: boolean; onCreated: (workspace: string) => void; connected?: boolean; lockToWorkspace?: boolean }) {
+export function InviteForm({ targets, tiers, preview, onCreated, connected = false, lockToWorkspace = false, allowPastorSetup = false, initialWorkspace }: { targets: WorkspaceIdentity[]; tiers: string[]; preview: boolean; onCreated: (workspace: string) => void; connected?: boolean; lockToWorkspace?: boolean; allowPastorSetup?: boolean; initialWorkspace?: string }) {
   const [method, setMethod] = useState("email");
   const codeOnly = method === "code";
-  const [tier, setTier] = useState("");
-  const [target, setTarget] = useState("");
+  const initialTarget = targets.find(({ code }) => code === initialWorkspace);
+  const [tier, setTier] = useState(initialTarget ? workspaceLevelLabel(initialTarget.level) : "");
+  const [target, setTarget] = useState(initialWorkspace ?? "");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("viewer");
+  const [setupLevelId, setSetupLevelId] = useState("");
+  const [childLevels, setChildLevels] = useState<HierarchyLevel[]>();
+  const [structureError, setStructureError] = useState("");
+  const pastorSetup = role === "pastor";
   const [busy, setBusy] = useState(false);
   const [invite, setInvite] = useState<Invitation | null>(null);
   const [message, setMessage] = useState("");
@@ -167,9 +181,25 @@ export function InviteForm({ targets, tiers, preview, onCreated, connected = fal
   const matchingTargets = targets.filter(({ level }) => workspaceLevelLabel(level) === tier);
   const selectedTarget = lockToWorkspace ? (targets.length === 1 ? targets[0] : undefined) : matchingTargets.find(({ code }) => code === target);
 
+  const selectedCode = selectedTarget?.code;
+  useEffect(() => {
+    setSetupLevelId("");
+    setChildLevels(undefined);
+    setStructureError("");
+    if (!allowPastorSetup || !pastorSetup || !selectedCode) return;
+    let active = true;
+    void invitationApi<{ levels: HierarchyLevel[]; parentLevelIndex: number }>(`/api/workspaces/${encodeURIComponent(selectedCode)}/organisation`)
+      .then(({ levels, parentLevelIndex }) => {
+        if (active) setChildLevels(parentLevelIndex < 0 ? [] : levels.slice(parentLevelIndex + 1));
+      }).catch((failure) => {
+        if (active) setStructureError(failure instanceof Error ? failure.message : "Couldn’t load church tiers.");
+      });
+    return () => { active = false; };
+  }, [allowPastorSetup, pastorSetup, selectedCode]);
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (preview || busy || !selectedTarget) return;
+    if (preview || busy || !selectedTarget || (pastorSetup && !setupLevelId)) return;
     setBusy(true);
     setMessage("");
     setFailed(false);
@@ -177,11 +207,13 @@ export function InviteForm({ targets, tiers, preview, onCreated, connected = fal
     try {
       const recipient = codeOnly ? null : email.trim().toLowerCase();
       let code: unknown;
+      let setupTier: string | undefined;
       if (connected) {
-        const result = await invitationApi<{ code: string }>(`/api/workspaces/${encodeURIComponent(selectedTarget.code)}/invitations`, {
-          method: "POST", body: { email: recipient, role: codeOnly ? "viewer" : role },
+        const result = await invitationApi<{ code: string; setupTier?: string }>(`/api/workspaces/${encodeURIComponent(selectedTarget.code)}/invitations`, {
+          method: "POST", body: { email: recipient, role: pastorSetup ? "admin" : role, setupLevelId: pastorSetup ? setupLevelId : undefined },
         });
         code = result.code;
+        setupTier = result.setupTier;
       } else {
         if (!supabase) throw new Error("The workspace is not connected.");
         const { data, error } = codeOnly
@@ -196,7 +228,7 @@ export function InviteForm({ targets, tiers, preview, onCreated, connected = fal
       const usePortalLink = connected && import.meta.env.VITE_SCRIBELOG_CONNECTED_ONBOARDING !== "true";
       const url = new URL(usePortalLink ? "/workspace-invitations" : "/invite", window.location.origin);
       url.hash = new URLSearchParams({ invitation: code }).toString();
-      setInvite({ email: recipient, code, link: url.href, workspace: selectedTarget.name });
+      setInvite({ email: recipient, code, link: url.href, workspace: setupTier ? `a new ${setupTier} church under ${selectedTarget.name}` : selectedTarget.name });
       onCreated(selectedTarget.code);
     } catch (error) {
       setFailed(true);
@@ -227,18 +259,31 @@ export function InviteForm({ targets, tiers, preview, onCreated, connected = fal
         <div className="text-sm font-medium"><label htmlFor="invitation-method">Invitation method</label>
           <select id="invitation-method" className={fieldClass} value={method} onChange={(event) => { setMethod(event.target.value); setInvite(null); setMessage(""); }}>
             <option value="email">Email invitation</option>
-            <option value="code">Code only (no email required)</option>
+            <option value="code">Code only (no recipient email)</option>
           </select>
         </div>
-        <div className="text-sm font-medium"><label htmlFor="invitation-access">Access</label><select id="invitation-access" className={fieldClass} disabled={codeOnly} value={codeOnly ? "viewer" : role} onChange={(event) => { setRole(event.target.value); setInvite(null); }}>
+        <div className="text-sm font-medium"><label htmlFor="invitation-access">Access</label><select id="invitation-access" className={fieldClass} disabled={codeOnly && !connected} value={codeOnly && !connected ? "viewer" : role} onChange={(event) => { setRole(event.target.value); setInvite(null); }}>
           <option value="viewer">Member (view only)</option>
-          <option value="admin">Admin</option>
+          <option value="admin">Admin (manage this workspace)</option>
+          {allowPastorSetup && <option value="pastor">Pastor (set up a new church)</option>}
         </select></div>
+        {pastorSetup && selectedTarget && <div className="sm:col-span-2">
+          <label className="block text-sm font-medium">New church tier
+            <select className={fieldClass} required disabled={!childLevels?.length} value={setupLevelId}
+              onChange={(event) => { setSetupLevelId(event.target.value); setInvite(null); }}>
+              <option value="">{!childLevels && !structureError ? "Loading tiers…" : "Choose a tier below this workspace"}</option>
+              {childLevels?.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+            </select>
+          </label>
+          <p className="mt-2 text-sm text-[#65736b]">The pastor will manage the church they create under {selectedTarget.name}.</p>
+          {structureError && <p role="alert" className="mt-2 text-sm text-red-700">{structureError}</p>}
+          {childLevels?.length === 0 && <p className="mt-2 text-sm text-[#65736b]">Add a lower tier in Organisation or select a higher workspace.</p>}
+        </div>}
         {codeOnly
-          ? <p className="text-sm text-[#65736b] sm:col-span-2">Share the code privately. It can be redeemed by anyone with a verified email and the code.</p>
+          ? <p className="text-sm text-[#65736b] sm:col-span-2">Share this single-use code privately. Anyone with the code and a verified account can claim the selected access.</p>
           : <label className="text-sm font-medium">Recipient email<input className={fieldClass} type="email" required maxLength={254} value={email} onChange={(event) => { setEmail(event.target.value); setInvite(null); }} /></label>}
         <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-          <Button type="submit" disabled={preview || busy || !selectedTarget} className="w-fit">{busy ? "Generating…" : codeOnly ? "Generate code" : "Create invitation"}</Button>
+          <Button type="submit" disabled={preview || busy || !selectedTarget || (pastorSetup && !setupLevelId)} className="w-fit">{busy ? "Generating…" : codeOnly ? "Generate code" : "Create invitation"}</Button>
           {preview && <p className="text-sm text-[#65736b]">Invitation codes are available in connected workspaces.</p>}
         </div>
       </fieldset>
