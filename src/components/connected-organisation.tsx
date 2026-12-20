@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader } from "./ui/dialog";
 import { Sheet, SheetClose, SheetContent, SheetTrigger } from "./ui/sheet";
 import { ChurchSummary, GeneralInformation } from "./workspace-church-profile";
 
-type Level = { id: string; name: string };
+type Level = { id: string; name: string; facCode?: string };
 type Unit = { id: string; name: string; tier: string; parent_id: string; organisation_level_id?: string | null; fac_code?: string | null };
 type Structure = { levels: Level[]; units: Unit[]; truncated: boolean; canEditLevels: boolean; canCreateUnit: boolean; parentLevelIndex: number };
 
@@ -42,7 +42,7 @@ export function ConnectedOrganisation({ workspace }: { workspace: WorkspaceIdent
   }, [endpoint, version]);
 
   async function save(levels: Level[]) {
-    const updated = await invitationApi<{ levels: Level[] }>(`${endpoint}/levels`, { method: "POST", body: { levels } });
+    const updated = await invitationApi<{ levels: Level[] }>(`${endpoint}/levels`, { method: "POST", body: { levels: levels.map(({ id, name }) => ({ id, name })) } });
     setStructure((current) => current && { ...current, levels: updated.levels,
       canCreateUnit: current.parentLevelIndex < updated.levels.length - 1 });
     setVersion((value) => value + 1);
@@ -180,6 +180,10 @@ function UnitDirectory({ workspace, units, levels, truncated }: { workspace: Wor
   </section>;
 }
 
+const mainBranchTier = "Main Branch";
+const mainBranchSuffix = (name: string) => /^headquarters?$/i.test(name.trim()) ? ""
+  : name.replace(/^main\s+branch\b(?:\s*[-–—:]\s*|\s*)/i, "");
+
 function StructureDesigner({ levels, canEdit, onSave }: { levels: Level[]; canEdit: boolean; onSave: (draft: Level[]) => Promise<void> }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Level[]>(levels);
@@ -215,9 +219,21 @@ function StructureDesigner({ levels, canEdit, onSave }: { levels: Level[]; canEd
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
         <ol className="space-y-2">
           {draft.map((level, index) => <li key={level.id} className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[#dfe6e1] p-2">
-            <input aria-label={`Level ${index + 1} name`} maxLength={60} disabled={saving} value={level.name}
-              className="min-w-28 flex-1 rounded-lg px-2 py-1.5 text-sm font-semibold focus:outline-[var(--brand)]"
-              onChange={(event) => setDraft(draft.map((item) => item.id === level.id ? { ...item, name: event.target.value } : item))} />
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+              {level.id === "headquarters" ? <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1 px-2">
+                <span className="whitespace-nowrap text-sm font-semibold">Main Branch<span aria-hidden> -</span></span>
+                <input aria-label="Main Branch suffix" maxLength={46} disabled={saving} value={mainBranchSuffix(level.name)} placeholder="Optional suffix"
+                  className="min-w-24 flex-1 rounded-lg px-2 py-1.5 text-sm font-semibold focus:outline-[var(--brand)]"
+                  onChange={(event) => {
+                    const suffix = event.target.value;
+                    setDraft(draft.map((item) => item.id === level.id ? { ...item, name: suffix ? `${mainBranchTier} - ${suffix}` : mainBranchTier } : item));
+                  }} />
+              </div> : <input aria-label={`Level ${index + 1} name`} maxLength={60} disabled={saving} value={level.name}
+                className="min-w-24 flex-1 rounded-lg px-2 py-1.5 text-sm font-semibold focus:outline-[var(--brand)]"
+                onChange={(event) => setDraft(draft.map((item) => item.id === level.id ? { ...item, name: event.target.value } : item))} />}
+              {level.facCode ? <code aria-label={`FAC code for ${level.name}`} className="ml-2 select-all whitespace-nowrap rounded-md bg-[var(--brand-soft)] px-2 py-1 text-xs font-semibold text-[var(--brand)]">{level.facCode}</code>
+                : !levels.some(({ id }) => id === level.id) && <span className="ml-2 whitespace-nowrap text-xs text-[#65736b]">FAC code on save</span>}
+            </div>
             <Button variant="ghost" size="icon" disabled={saving || index <= 1} onClick={() => move(index, -1)} aria-label={`Move ${level.name} up`}><ArrowUp className="size-4" /></Button>
             <Button variant="ghost" size="icon" disabled={saving || index === 0 || index === draft.length - 1} onClick={() => move(index, 1)} aria-label={`Move ${level.name} down`}><ArrowDown className="size-4" /></Button>
             <Button variant="ghost" size="icon" disabled={saving || index === 0 || draft.length <= 2} onClick={() => setDraft(draft.filter(({ id }) => id !== level.id))} aria-label={`Remove ${level.name}`}><Trash2 className="size-4" /></Button>
