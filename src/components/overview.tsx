@@ -42,7 +42,7 @@ function overviewFor(level: string) {
 }
 
 function ChurchWorkspaceOverview({ onCreate }: { onCreate: () => void }) {
-  const { workspace, authSession, setActivePage } = useAppStore();
+  const { workspace, authSession } = useAppStore();
   const preview = workspace.code.startsWith("preview-");
   const connected = authSession?.provider === "connected";
   const scope = workspace.scope ?? "headquarters";
@@ -59,21 +59,6 @@ function ChurchWorkspaceOverview({ onCreate }: { onCreate: () => void }) {
       </section>
 
       <ChurchSummary workspace={workspace} />
-
-      <button
-        type="button"
-        onClick={() => setActivePage("Settings")}
-        className="panel flex w-full items-center gap-3 p-5 text-left transition-colors hover:border-[var(--brand)]! focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)] sm:p-6"
-      >
-        <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]">
-          <Building2 className="size-5" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block font-display text-lg font-semibold text-[#213229]">Workspace settings</span>
-          <span className="mt-1 block text-sm text-[#65736b]">{scope === "individual" ? "View settings for this workspace." : "Manage units and invite people to the workspace they should serve."}</span>
-        </span>
-        <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-[var(--brand)]" />
-      </button>
 
       <OverviewCards onCreate={connected ? undefined : onCreate} />
     </div>

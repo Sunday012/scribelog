@@ -140,7 +140,7 @@ function InvitationList({ workspace, connected }: { workspace: string; connected
       </li>)}
     </ul>}
     {replacement && <Dialog open onOpenChange={(open) => { if (!open && !copying) setReplacement(""); }}>
-      <DialogContent>
+      <DialogContent aboveSheet>
         <DialogHeader title="Replace invitation code?" description="Anyone you sent the original code or link to will need the replacement. The new code uses the same access and expiry." />
         <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="outline" disabled={!!copying} onClick={() => setReplacement("")}>Cancel</Button>
@@ -151,7 +151,7 @@ function InvitationList({ workspace, connected }: { workspace: string; connected
       </DialogContent>
     </Dialog>}
     {manualCode && <Dialog open onOpenChange={(open) => { if (!open) setManualCode(""); }}>
-      <DialogContent>
+      <DialogContent aboveSheet>
         <DialogHeader title="Copy invitation code" description="Automatic copying was blocked. Select and copy this code, then share it privately." />
         <label className="block text-sm font-medium">Invitation code
           <input readOnly value={manualCode} onFocus={(event) => event.currentTarget.select()}

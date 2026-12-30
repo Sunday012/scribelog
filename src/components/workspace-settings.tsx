@@ -10,6 +10,7 @@ import { InvitationHistory } from "./invitation-history";
 import { GeneralInformation } from "./workspace-church-profile";
 import { Button } from "./ui/button";
 import { PillSelect } from "./ui/pill-select";
+import { Sheet, SheetCardTrigger, SheetContent } from "./ui/sheet";
 
 type EmailStatus = "sent" | "unconfirmed";
 type Invitation = { email: string | null; code: string; link: string; workspace: string; emailStatus?: EmailStatus };
@@ -28,7 +29,7 @@ function ConnectedWorkspaceSettings() {
   return <div className="space-y-6">
     <div>
       <h2 className="font-display text-2xl font-semibold text-[#17271f]">Workspace settings</h2>
-      <p className="mt-1 text-sm text-[#65736b]">Manage invitations for {membership?.name ?? "this workspace"}.</p>
+      <p className="mt-1 text-sm text-[#65736b]">Manage church information and invitations for {membership?.name ?? "this workspace"}.</p>
     </div>
     {membership
       ? <>
@@ -41,7 +42,6 @@ function ConnectedWorkspaceSettings() {
 
 function ConnectedInvitationPanel({ workspace }: { workspace: WorkspaceIdentity }) {
   const memberships = useAppStore((state) => state.authSession?.workspaces);
-  const [history, setHistory] = useState({ version: 0, workspace: workspace.code });
   const byId = new Map((memberships ?? []).map((item) => [item.code, item]));
   const targets = [workspace, ...(memberships ?? []).filter((item) => {
     if (item.role !== "owner" || item.scope === "individual" || item.code === workspace.code) return false;
@@ -49,26 +49,20 @@ function ConnectedInvitationPanel({ workspace }: { workspace: WorkspaceIdentity 
     while (parent && parent !== workspace.code) parent = byId.get(parent)?.parentCode;
     return parent === workspace.code;
   })];
-  if (!["owner", "admin"].includes(workspace.role) || workspace.scope === "individual") return <section className="panel space-y-2 p-5 sm:p-6">
-    <h3 className="font-semibold">Invitations</h3>
-    <p className="text-sm text-[#65736b]">{workspace.scope === "individual"
-      ? "Invitations are not available in individual workspaces."
-      : "Only workspace owners and admins can manage invitations for this tier."}</p>
-  </section>;
+  const unavailable = workspace.scope === "individual" ? "Invitations are not available in individual workspaces."
+    : !["owner", "admin"].includes(workspace.role) ? "Only workspace owners and admins can manage invitations for this tier."
+    : undefined;
   const setupOnly = workspace.role === "admin";
   const inviteTargets = setupOnly ? [workspace] : targets;
-  return <>
-    <InviteForm key={`${workspace.code}:${workspace.role}`} connected allowChurchSetup setupOnly={setupOnly} lockToWorkspace={inviteTargets.length === 1} initialWorkspace={workspace.code}
-      targets={inviteTargets} tiers={[]} preview={false} onCreated={(code) => setHistory(({ version }) => ({ version: version + 1, workspace: code }))} />
-    <InvitationHistory key={history.version} connected targets={inviteTargets} initialWorkspace={history.workspace} />
-  </>;
+  return <InvitationSettings key={`${workspace.code}:${workspace.role}`} connected allowChurchSetup setupOnly={setupOnly}
+    lockToWorkspace={inviteTargets.length === 1} initialWorkspace={workspace.code} targets={inviteTargets} tiers={[]} preview={false}
+    unavailable={unavailable} />;
 }
 
 function LegacyWorkspaceSettings() {
   const { authSession, workspace, hierarchyLevels, setActivePage } = useAppStore();
   const preview = !supabase || workspace.code.startsWith("preview-");
   const [levels, setLevels] = useState<HierarchyLevel[] | null>(preview ? hierarchyLevels : null);
-  const [history, setHistory] = useState({ workspace: "", version: 0 });
   const [loadError, setLoadError] = useState("");
   const canCreate = ["owner", "admin"].includes(workspace.role) && workspace.scope !== "individual";
   const children = (authSession?.workspaces ?? []).filter((item) => item.parentCode === workspace.code);
@@ -97,7 +91,6 @@ function LegacyWorkspaceSettings() {
       <div>
         <h2 className="font-display text-2xl font-semibold text-[#17271f]">Workspace settings</h2>
         <p className="mt-1 text-sm text-[#65736b]">Manage the units and invitations for {workspace.name}.</p>
-        <a href="/workspace-invitations" className="mt-2 inline-block text-sm font-semibold text-[var(--brand)] underline">Open connected workspace invitations</a>
       </div>
       {(preview || loadError) && <p role="status" className="rounded-xl border border-[#dfe6e1] bg-white p-4 text-sm text-[#52635a]">{loadError || "You’re in a preview workspace. Sign in to a connected church workspace to create units and invitation codes."}</p>}
       {workspace.scope !== "individual" && <section className="panel space-y-4 p-5 sm:p-6">
@@ -117,10 +110,33 @@ function LegacyWorkspaceSettings() {
         </ul>}
         {canCreate && childLevels.length > 0 && !preview && <CreateUnitForm levels={childLevels} parentCode={workspace.code} />}
       </section>}
-      {(preview || targets.length > 0) && workspace.scope !== "individual" && <InviteForm key={workspace.code} targets={preview ? [workspace] : targets} tiers={[workspace.level, ...childLevels.map(({ name }) => name)]} preview={preview} onCreated={(code) => setHistory(({ version }) => ({ workspace: code, version: version + 1 }))} />}
-      {!preview && targets.length > 0 && workspace.scope !== "individual" && <InvitationHistory key={history.version} targets={targets} initialWorkspace={history.workspace} />}
+      <InvitationSettings key={workspace.code} targets={preview ? [workspace] : targets}
+        tiers={[workspace.level, ...childLevels.map(({ name }) => name)]} preview={preview}
+        unavailable={workspace.scope === "individual" ? "Invitations are not available in individual workspaces."
+          : !preview && targets.length === 0 ? "Only workspace owners can manage invitations here." : undefined} />
     </div>
   );
+}
+
+function InvitationSettings({ unavailable, ...props }: Omit<InviteFormProps, "onCreated" | "onBusyChange"> & { unavailable?: string }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [history, setHistory] = useState({ version: 0, workspace: props.initialWorkspace ?? "" });
+
+  return <Sheet open={open} onOpenChange={(next) => { if (!busy) setOpen(next); }}>
+    <SheetCardTrigger label="Invite someone" icon={UserPlus} />
+    <SheetContent title="Invite someone" closeDisabled={busy} className="max-w-2xl">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-[#f5f7f5] p-4 sm:p-6">
+        {unavailable ? <p className="panel p-5 text-sm text-[#65736b]">{unavailable}</p> : <>
+          <InviteForm {...props} onBusyChange={setBusy}
+            onCreated={(workspace) => setHistory(({ version }) => ({ version: version + 1, workspace }))} />
+          {!props.preview && <InvitationHistory key={history.version} connected={props.connected}
+            targets={props.targets} initialWorkspace={history.workspace} />}
+        </>}
+        {!props.connected && <a href="/workspace-invitations" className="inline-block text-sm font-semibold text-[var(--brand)] underline">Open connected workspace invitations</a>}
+      </div>
+    </SheetContent>
+  </Sheet>;
 }
 
 function CreateUnitForm({ levels, parentCode }: { levels: HierarchyLevel[]; parentCode: string }) {
@@ -158,7 +174,20 @@ function CreateUnitForm({ levels, parentCode }: { levels: HierarchyLevel[]; pare
   </form>;
 }
 
-export function InviteForm({ targets, tiers, preview, onCreated, connected = false, lockToWorkspace = false, allowChurchSetup = false, setupOnly = false, initialWorkspace }: { targets: WorkspaceIdentity[]; tiers: string[]; preview: boolean; onCreated: (workspace: string) => void; connected?: boolean; lockToWorkspace?: boolean; allowChurchSetup?: boolean; setupOnly?: boolean; initialWorkspace?: string }) {
+type InviteFormProps = {
+  targets: WorkspaceIdentity[];
+  tiers: string[];
+  preview: boolean;
+  onCreated: (workspace: string) => void;
+  onBusyChange?: (busy: boolean) => void;
+  connected?: boolean;
+  lockToWorkspace?: boolean;
+  allowChurchSetup?: boolean;
+  setupOnly?: boolean;
+  initialWorkspace?: string;
+};
+
+export function InviteForm({ targets, tiers, preview, onCreated, onBusyChange, connected = false, lockToWorkspace = false, allowChurchSetup = false, setupOnly = false, initialWorkspace }: InviteFormProps) {
   const [method, setMethod] = useState("email");
   const codeOnly = method === "code";
   const initialTarget = targets.find(({ code }) => code === initialWorkspace);
@@ -202,6 +231,7 @@ export function InviteForm({ targets, tiers, preview, onCreated, connected = fal
     event.preventDefault();
     if (preview || busy || !selectedTarget || (churchSetup && !hasSetupTier)) return;
     setBusy(true);
+    onBusyChange?.(true);
     setInvite(null);
     try {
       const recipient = codeOnly ? null : email.trim().toLowerCase();
@@ -238,12 +268,13 @@ export function InviteForm({ targets, tiers, preview, onCreated, connected = fal
       toast.error(error instanceof Error ? error.message : "Could not create the invitation.");
     } finally {
       setBusy(false);
+      onBusyChange?.(false);
     }
   }
 
   return <section className="panel space-y-4 p-5 sm:p-6">
     <div>
-      <h3 className="flex items-center gap-2 font-semibold"><UserPlus className="size-4 text-[var(--brand)]" />{setupOnly ? "Invite a next-tier admin" : "Invite someone"}</h3>
+      <h3 className="flex items-center gap-2 font-semibold"><UserPlus className="size-4 text-[var(--brand)]" />{setupOnly ? "Invite a next-tier admin" : "New invitation"}</h3>
       <p className="mt-1 text-sm text-[#65736b]">{setupOnly ? "Invite someone to set up the next tier. You can’t skip levels." : lockToWorkspace ? `Invite people to ${selectedTarget?.name ?? "this workspace"}.` : "Choose a tier, then the workspace they should join."} Each invitation is single use and expires after seven days.</p>
     </div>
     <form onSubmit={submit}>

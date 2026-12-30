@@ -24,7 +24,7 @@ import { approveConnectedRecord, createConnectedRecord, readConnectedRecords, up
 const pageCopy: Record<string, { title: string; description: string; action: string }> = {
   Organisation: { title: "Church organisation", description: "Define your own structure, then manage your main branch, other church units and transfers.", action: "Add church unit" },
   People: { title: "Membership", description: "Members, communicants, baptism, cards, permits, licences and departments.", action: "Add member record" },
-  "Staff & roles": { title: "Staff, ministers & roles", description: "Appointments, leave, shifts, transfers, payroll, retirement and employment actions.", action: "Add record" },
+  "Staff & roles": { title: "Staff, ministers & roles", description: "Appointments, leave, shifts, transfers, payroll, retirement and disciplinary actions.", action: "Add record" },
   "Ministry plan": { title: "Ministry plan", description: "Draft monthly plans, coordinate programmes and submit reports.", action: "New plan" },
   Attendance: { title: "Attendance", description: "Capture service, meeting and staff attendance across the connected church.", action: "Take attendance" },
   Finance: { title: "Finance", description: "Account books, payments, sub-accounts and monthly returns.", action: "New transaction" },

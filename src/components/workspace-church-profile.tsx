@@ -1,13 +1,13 @@
 import { toast } from "sonner";
 import { createContext, useContext, useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
-import { Building2, ChevronRight, ImagePlus } from "lucide-react";
+import { Building2, ImagePlus } from "lucide-react";
 import { loadChurchProfile, prepareChurchLogo, saveChurchProfile, type ChurchProfile } from "@/lib/church-profile";
 import type { WorkspaceIdentity } from "@/lib/data";
 import { cn } from "@/lib/utils";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import { useAppStore } from "@/store/app-store";
 import { Button } from "./ui/button";
-import { Sheet, SheetClose, SheetContent, SheetTrigger } from "./ui/sheet";
+import { Sheet, SheetCardTrigger, SheetClose, SheetContent } from "./ui/sheet";
 
 const emptyProfile: ChurchProfile = { contactEmail: "", phone: "", address: "", website: "", logoDataUrl: null };
 type ProfileState =
@@ -112,13 +112,7 @@ export function GeneralInformation({ workspace }: { workspace: WorkspaceIdentity
       if (saving) return;
       setOpen(next);
     }}>
-      <SheetTrigger asChild>
-        <button type="button" className="panel flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:border-[var(--brand)]! focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)] sm:px-5">
-          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--brand-soft)] text-[var(--brand)]"><Building2 aria-hidden className="size-4" /></span>
-          <span className="min-w-0 flex-1 text-sm font-semibold text-[#24352c]">General information</span>
-          <ChevronRight aria-hidden className="size-5 shrink-0 text-[var(--brand)]" />
-        </button>
-      </SheetTrigger>
+      <SheetCardTrigger label="General information" icon={Building2} />
       <SheetContent title="General information" closeDisabled={saving}>
         {open && (state.status === "ready" ? (
           <ChurchProfileForm
