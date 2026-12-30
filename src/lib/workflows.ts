@@ -48,7 +48,8 @@ export const moduleWorkflows: Record<string, WorkflowDefinition[]> = {
     { id: "communicants", label: "Communicants", description: "Communion eligibility and history", levels: allLevels },
     { id: "baptism", label: "Baptism", description: "Baptism records and cards", levels: allLevels },
     { id: "tithers", label: "Tithers", description: "Tither register and cards", levels: allLevels },
-    { id: "permits", label: "Permits & cards", description: "ISV/TNL permits and church cards", levels: allLevels },
+    { id: "cards", label: "Cards", description: "Issue and track church cards", levels: allLevels },
+    { id: "permits", label: "Permits", description: "ISV/TNL permit records", levels: allLevels },
     { id: "marriage", label: "Marriage licences", description: "Applications and issued licences", levels: allLevels },
     { id: "departments", label: "Departments", description: "Selection and appointments", levels: allLevels },
   ],
@@ -118,9 +119,12 @@ export const moduleWorkflows: Record<string, WorkflowDefinition[]> = {
   ],
 };
 
-export function workflowsFor(page: string, workspace: WorkspaceIdentity) {
+export function workflowsFor(page: string, workspace: WorkspaceIdentity, available?: string[]) {
+  const definitions = moduleWorkflows[page] ?? [];
+  if (available) return definitions.filter(({ id }) => available.includes(id));
   const root = isRootWorkspace(workspace);
-  return (moduleWorkflows[page] ?? []).filter((workflow) => {
+  return definitions.filter((workflow) => {
+    if (workflow.id === "cards") return false;
     if (page !== "Organisation") {
       const level = workspace.level;
       const legacy = ["Field", "Area", "District", "Assembly"].includes(level);
@@ -130,7 +134,8 @@ export function workflowsFor(page: string, workspace: WorkspaceIdentity) {
     if (workflow.id === "hq") return root;
     if (workflow.id === "branch") return !root;
     return true;
-  });
+  }).map((workflow) => workflow.id === "permits"
+    ? { ...workflow, label: "Permits & cards", description: "ISV/TNL permits and church cards" } : workflow);
 }
 
 export const seedModuleRecords: ModuleRecord[] = [

@@ -7,6 +7,7 @@ import { isSupabaseConfigured, loadWorkspaceRecords } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { workflowsFor, type ModuleRecord } from "@/lib/workflows";
 import { useAppStore } from "@/store/app-store";
+import { readBranchSettings } from "@/lib/branch-settings";
 
 const dateFormat = new Intl.DateTimeFormat("en-NG", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const localDateFormat = new Intl.DateTimeFormat("en-CA", { dateStyle: "short", timeZone: "Africa/Lagos" });
@@ -24,9 +25,22 @@ const actionClass = "inline-flex items-center gap-1 text-left text-xs font-semib
 export function OverviewCards({ onCreate }: { onCreate?: () => void }) {
   const { workspace, authSession, moduleRecords, setActivePage } = useAppStore();
   const [remote, setRemote] = useState<{ records: ModuleRecord[]; failed?: boolean }>();
+  const [connectedPayroll, setConnectedPayroll] = useState<boolean>();
   const allowedPages = new Set(navigationFor(workspace).flatMap(({ items }) => items.map(({ label }) => label)));
   const live = isSupabaseConfigured && !workspace.code.startsWith("preview-");
   const individual = workspace.scope === "individual";
+  const connected = authSession?.provider === "connected";
+  const readPayrollSetting = connected && allowedPages.has("Staff & roles");
+
+  useEffect(() => {
+    if (!readPayrollSetting) return;
+    let current = true;
+    void readBranchSettings(workspace.code).then(
+      ({ features }) => { if (current) setConnectedPayroll(features.payroll); },
+      () => { if (current) setConnectedPayroll(false); },
+    );
+    return () => { current = false; };
+  }, [readPayrollSetting, workspace.code]);
 
   useEffect(() => {
     if (!live) return;
@@ -51,7 +65,7 @@ export function OverviewCards({ onCreate }: { onCreate?: () => void }) {
   const events = recent.filter((record) => record.page === "Events" && record.workflow === "events" && record.date >= today && record.status !== "Closed").reverse();
   const staffRecords = recent.filter((record) => record.page === "Staff & roles");
   const units = (authSession?.workspaces ?? []).filter((unit) => unit.parentCode === workspace.code).slice(0, 3);
-  const payroll = workflowsFor("Staff & roles", workspace).some(({ id }) => id === "payroll");
+  const payroll = connected ? connectedPayroll : workflowsFor("Staff & roles", workspace).some(({ id }) => id === "payroll");
   const empty = live && !remote ? "Loading records…" : remote?.failed ? "Records couldn’t be loaded." : undefined;
   const open = (page: string, label: string) => <button type="button" className={actionClass} onClick={() => setActivePage(page)}>{label}<ArrowRight className="size-3" aria-hidden /></button>;
 

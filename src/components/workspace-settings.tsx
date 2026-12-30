@@ -7,6 +7,7 @@ import { invitationApi } from "@/lib/invitation-api";
 import { getAuthenticatedWorkspaces, supabase } from "@/lib/supabase";
 import { useAppStore } from "@/store/app-store";
 import { InvitationHistory } from "./invitation-history";
+import { BranchSettings } from "./branch-settings";
 import { GeneralInformation } from "./workspace-church-profile";
 import { Button } from "./ui/button";
 import { PillSelect } from "./ui/pill-select";
@@ -29,11 +30,12 @@ function ConnectedWorkspaceSettings() {
   return <div className="space-y-6">
     <div>
       <h2 className="font-display text-2xl font-semibold text-[#17271f]">Workspace settings</h2>
-      <p className="mt-1 text-sm text-[#65736b]">Manage church information and invitations for {membership?.name ?? "this workspace"}.</p>
+      <p className="mt-1 text-sm text-[#65736b]">Manage settings for {membership?.name ?? "this workspace"}.</p>
     </div>
     {membership
       ? <>
         <GeneralInformation key={`profile:${membership.code}`} workspace={membership} />
+        {membership.scope !== "individual" && membership.level.toLowerCase() !== "individual" && <BranchSettings key={`branch:${membership.code}`} workspace={membership} />}
         <ConnectedInvitationPanel key={membership.code} workspace={membership} />
       </>
       : <p role="status" className="panel p-5 text-sm text-[#52635a]">Sign in and select a workspace to view its settings.</p>}

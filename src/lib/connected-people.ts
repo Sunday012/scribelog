@@ -1,7 +1,7 @@
 import { invitationApi } from "./invitation-api";
 import type { ModuleRecord } from "./workflows";
 
-export type ConnectedPeopleResult = { records: ModuleRecord[]; truncated: boolean };
+export type ConnectedPeopleResult = { records: ModuleRecord[]; truncated: boolean; workflows?: string[] };
 type PeopleInput = Pick<ModuleRecord, "workflow" | "title" | "status" | "date" | "detail">;
 const route = (workspace: string) => `/api/workspaces/${encodeURIComponent(workspace)}/people`;
 

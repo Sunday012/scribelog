@@ -23,8 +23,8 @@ import { approveConnectedRecord, createConnectedRecord, readConnectedRecords, up
 
 const pageCopy: Record<string, { title: string; description: string; action: string }> = {
   Organisation: { title: "Church organisation", description: "Define your own structure, then manage your main branch, other church units and transfers.", action: "Add church unit" },
-  People: { title: "Membership", description: "Members, communicants, baptism, cards, permits, licences and departments.", action: "Add member record" },
-  "Staff & roles": { title: "Staff, ministers & roles", description: "Appointments, leave, shifts, transfers, payroll, retirement and disciplinary actions.", action: "Add record" },
+  People: { title: "Membership", description: "Manage membership registers and records.", action: "Add member record" },
+  "Staff & roles": { title: "Staff, ministers & roles", description: "Manage staff records and responsibilities.", action: "Add record" },
   "Ministry plan": { title: "Ministry plan", description: "Draft monthly plans, coordinate programmes and submit reports.", action: "New plan" },
   Attendance: { title: "Attendance", description: "Capture service, meeting and staff attendance across the connected church.", action: "Take attendance" },
   Finance: { title: "Finance", description: "Account books, payments, sub-accounts and monthly returns.", action: "New transaction" },
@@ -98,7 +98,6 @@ export function ModulePage({ page, staffWorkflow, connectedRecords = false }: { 
   const { workspace, authSession, moduleRecords, auditEntries, hierarchyLevels: savedHierarchyLevels, addModuleRecord, updateRecordStatus, updateStaffAppointment } = useAppStore();
   const setActivePage = useAppStore((state) => state.setActivePage);
   const hierarchyLevels = useMemo(() => savedHierarchyLevels.map(hierarchyLevelForDisplay), [savedHierarchyLevels]);
-  const workflows = useMemo(() => workflowsFor(page, workspace), [page, workspace]);
   const [activeWorkflow, setActiveWorkflow] = useState(staffWorkflow ?? "");
   const [query, setQuery] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
@@ -107,6 +106,9 @@ export function ModulePage({ page, staffWorkflow, connectedRecords = false }: { 
   const [approving, setApproving] = useState<string | null>(null);
   const [recordsReload, setRecordsReload] = useState(0);
   const currentData = connectedData?.workspace === workspace.code ? connectedData : null;
+  const configurable = connectedRecords && (page === "People" || page === "Staff & roles");
+  const availableWorkflows = configurable ? currentData?.workflows : undefined;
+  const workflows = useMemo(() => workflowsFor(page, workspace, availableWorkflows), [page, workspace, availableWorkflows]);
   useEffect(() => {
     if (!connectedRecords) return;
     let active = true;
@@ -260,6 +262,8 @@ export function ModulePage({ page, staffWorkflow, connectedRecords = false }: { 
     anchor.click();
     URL.revokeObjectURL(url);
   };
+
+  if (configurable && !currentData) return recordsFeedback;
 
   if (staff && !staffWorkflow) {
     const counts = Object.fromEntries(workflows.map(({ id }) => [

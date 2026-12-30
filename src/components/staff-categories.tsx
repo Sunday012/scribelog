@@ -39,7 +39,7 @@ export function StaffCategories({ level, workflows, counts, loading, unavailable
         <span aria-hidden="true" className="h-px w-5 bg-[var(--brand)]" />{workspaceLevelLabel(level)} workspace
       </p>
       <h2 className="font-display text-2xl font-semibold tracking-[-0.035em] text-[#17271f] sm:text-[28px]">Staff, ministers &amp; roles</h2>
-      <p className="mt-1.5 text-sm text-[#65736b]">Appointments, leave, shifts, payroll, retirement and disciplinary actions.</p>
+      <p className="mt-1.5 text-sm text-[#65736b]">Manage staff records and responsibilities.</p>
     </section>
     <nav aria-label="Staff categories" className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
       {workflows.filter(({ id }) => id !== "ordination").map(({ id, label, description }) => {

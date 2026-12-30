@@ -3,7 +3,7 @@ import { invitationApi } from "./invitation-api";
 import type { AuditEntry, ModuleRecord } from "./workflows";
 
 type RecordInput = Pick<ModuleRecord, "workflow" | "title" | "status" | "date" | "detail">;
-export type ConnectedRecordsResult = { records: ModuleRecord[]; truncated: boolean; entries?: AuditEntry[] };
+export type ConnectedRecordsResult = { records: ModuleRecord[]; truncated: boolean; entries?: AuditEntry[]; workflows?: string[] };
 
 const workspaceRoute = (workspace: string) => `/api/workspaces/${encodeURIComponent(workspace)}`;
 const recordsRoute = (workspace: string, page: string, action = "") =>
