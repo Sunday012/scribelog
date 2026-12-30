@@ -3,20 +3,33 @@ import { SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { branchFeatureLabels, readBranchSettings, updateBranchSetting, type BranchConfiguration, type BranchFeature } from "@/lib/branch-settings";
 import type { WorkspaceIdentity } from "@/lib/data";
+import { workspaceLevelLabel } from "@/lib/display-labels";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
+import { PillSelect } from "./ui/pill-select";
 import { Sheet, SheetCardTrigger, SheetContent } from "./ui/sheet";
 
 const features = Object.keys(branchFeatureLabels) as BranchFeature[];
 
-export function BranchSettings({ workspace }: { workspace: WorkspaceIdentity }) {
+export function BranchSettings({ workspace, branches }: { workspace: WorkspaceIdentity; branches: WorkspaceIdentity[] }) {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [selectedCode, setSelectedCode] = useState(workspace.code);
+  const selected = branches.find(({ code }) => code === selectedCode) ?? workspace;
+  const names = new Map(branches.map(({ code, name }) => [code, name]));
+  const options = [workspace, ...branches].map(({ code, name, level, parentCode }) => {
+    const parentName = parentCode ? names.get(parentCode) : undefined;
+    return { value: code, label: [name, workspaceLevelLabel(level), parentName].filter(Boolean).join(" · ") };
+  });
 
   return <Sheet open={open} onOpenChange={(next) => { if (!saving) setOpen(next); }}>
     <SheetCardTrigger label="Branch settings" icon={SlidersHorizontal} />
-    <SheetContent title="Branch settings" description={`Choose which workflows are available in ${workspace.name}.`} closeDisabled={saving}>
-      {open && <BranchFeatures workspaceCode={workspace.code} saving={saving} onSaving={setSaving} />}
+    <SheetContent title="Branch settings" description={`Choose which workflows are available in ${selected.name}.`} closeDisabled={saving}>
+      {open && <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6">
+        {branches.length > 0 && <PillSelect label="Branch" value={selected.code} onValueChange={setSelectedCode}
+          options={options} disabled={saving} className="mb-4" />}
+        <BranchFeatures key={selected.code} workspaceCode={selected.code} saving={saving} onSaving={setSaving} />
+      </div>}
     </SheetContent>
   </Sheet>;
 }
@@ -49,7 +62,7 @@ function BranchFeatures({ workspaceCode, saving, onSaving }: { workspaceCode: st
     }
   }
 
-  return <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6">
+  return <>
     {error && <div className="space-y-3">
       <p role="alert" className="text-sm text-red-700">{error}</p>
       <Button variant="outline" onClick={() => { setError(""); setRetry((value) => value + 1); }}>Try again</Button>
@@ -69,5 +82,5 @@ function BranchFeatures({ workspaceCode, saving, onSaving }: { workspaceCode: st
         </li>;
       })}
     </ul>}
-  </div>;
+  </>;
 }

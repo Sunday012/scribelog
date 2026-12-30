@@ -24,9 +24,12 @@ export function WorkspaceSettings() {
 
 function ConnectedWorkspaceSettings() {
   const { authSession, workspace } = useAppStore();
-  const membership = authSession?.provider === "connected"
-    ? authSession.workspaces.find(({ code }) => code === workspace.code)
-    : undefined;
+  const memberships = authSession?.provider === "connected" ? authSession.workspaces : [];
+  const membership = memberships.find(({ code }) => code === workspace.code);
+  const descendants = membership ? workspaceDescendants(membership.code, memberships) : [];
+  const branches = membership && isRootWorkspace(membership) && ["owner", "admin"].includes(membership.role)
+    ? descendants.filter((item) => ["owner", "admin"].includes(item.role) && item.scope !== "individual" && item.level.toLowerCase() !== "individual")
+    : [];
   return <div className="space-y-6">
     <div>
       <h2 className="font-display text-2xl font-semibold text-[#17271f]">Workspace settings</h2>
@@ -35,22 +38,37 @@ function ConnectedWorkspaceSettings() {
     {membership
       ? <>
         <GeneralInformation key={`profile:${membership.code}`} workspace={membership} />
-        {membership.scope !== "individual" && membership.level.toLowerCase() !== "individual" && <BranchSettings key={`branch:${membership.code}`} workspace={membership} />}
-        <ConnectedInvitationPanel key={membership.code} workspace={membership} />
+        {membership.scope !== "individual" && membership.level.toLowerCase() !== "individual" && <BranchSettings key={`branch:${membership.code}`} workspace={membership} branches={branches} />}
+        <ConnectedInvitationPanel key={membership.code} workspace={membership} descendants={descendants} />
       </>
       : <p role="status" className="panel p-5 text-sm text-[#52635a]">Sign in and select a workspace to view its settings.</p>}
   </div>;
 }
 
-function ConnectedInvitationPanel({ workspace }: { workspace: WorkspaceIdentity }) {
-  const memberships = useAppStore((state) => state.authSession?.workspaces);
-  const byId = new Map((memberships ?? []).map((item) => [item.code, item]));
-  const targets = [workspace, ...(memberships ?? []).filter((item) => {
-    if (item.role !== "owner" || item.scope === "individual" || item.code === workspace.code) return false;
-    let parent = item.parentCode;
-    while (parent && parent !== workspace.code) parent = byId.get(parent)?.parentCode;
-    return parent === workspace.code;
-  })];
+function workspaceDescendants(workspaceCode: string, memberships: WorkspaceIdentity[]) {
+  const children = new Map<string, WorkspaceIdentity[]>();
+  for (const item of memberships) {
+    if (!item.parentCode) continue;
+    const siblings = children.get(item.parentCode) ?? [];
+    siblings.push(item);
+    children.set(item.parentCode, siblings);
+  }
+  const visited = new Set([workspaceCode]);
+  const pending = [workspaceCode];
+  const result: WorkspaceIdentity[] = [];
+  for (let index = 0; index < pending.length; index += 1) {
+    for (const child of children.get(pending[index]) ?? []) {
+      if (visited.has(child.code)) continue;
+      visited.add(child.code);
+      pending.push(child.code);
+      result.push(child);
+    }
+  }
+  return result.sort((left, right) => left.name.localeCompare(right.name));
+}
+
+function ConnectedInvitationPanel({ workspace, descendants }: { workspace: WorkspaceIdentity; descendants: WorkspaceIdentity[] }) {
+  const targets = [workspace, ...descendants.filter((item) => item.role === "owner" && item.scope !== "individual")];
   const unavailable = workspace.scope === "individual" ? "Invitations are not available in individual workspaces."
     : !["owner", "admin"].includes(workspace.role) ? "Only workspace owners and admins can manage invitations for this tier."
     : undefined;
