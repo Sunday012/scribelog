@@ -29,6 +29,7 @@ import { AppSidebar } from "./app-sidebar";
 import { WorkspaceLoading } from "./workspace-loading";
 import { Overview } from "./overview";
 import { ModulePage } from "./module-page";
+import { ConnectedMembership } from "./connected-membership";
 import { WorkspaceSettings } from "./workspace-settings";
 import { ConnectedOrganisation } from "./connected-organisation";
 import { StaffForm } from "./staff-form";
@@ -46,21 +47,22 @@ const accentOptions: Array<{ value: Accent; label: string; color: string }> = [
   { value: "plum", label: "Plum", color: "#75547d" },
 ];
 
-export function App({ requiredLevel, staffRoute = false, staffWorkflow }: {
+export function App({ requiredLevel, staffRoute = false, staffWorkflow, memberRoute }: {
   requiredLevel?: WorkspaceLevel;
   staffRoute?: boolean;
   staffWorkflow?: string;
+  memberRoute?: { workspace: string; member: string };
 }) {
   const { activePage: savedPage, accent, workspace, authSession, sidebarOpen, setActivePage, setAccent, setSidebarOpen } = useAppStore();
   const navigate = useNavigate();
   const workspaceNavigation = useMemo(() => navigationFor(workspace, connectedWorkspaceEnabled), [workspace]);
-  const requestedPage = staffRoute ? "Staff & roles" : savedPage;
+  const requestedPage = memberRoute ? "People" : staffRoute ? "Staff & roles" : savedPage;
   const activePage = workspaceNavigation.some((group) => group.items.some((item) => item.label === requestedPage)) ? requestedPage : "Overview";
   const selectPage = (page: string) => {
     if (!workspaceNavigation.some((group) => group.items.some((item) => item.label === page))) return;
     setActivePage(page);
     if (page === "Staff & roles") void navigate({ to: "/staff" });
-    else if (staffRoute) void navigate({ to: "/dashboard" });
+    else if (staffRoute || memberRoute) void navigate({ to: "/dashboard" });
   };
   const [verifiedUser, setVerifiedUser] = useState<string | null>(null);
   const [accessError, setAccessError] = useState("");
@@ -101,8 +103,14 @@ export function App({ requiredLevel, staffRoute = false, staffWorkflow }: {
         }
         const state = useAppStore.getState();
         const requested = new URL(window.location.href).searchParams.get("workspace");
+        const requestedWorkspace = memberRoute?.workspace ?? requested;
+        const requestedMembership = workspaces.find((item) => item.code === requestedWorkspace);
+        if (memberRoute && !requestedMembership) {
+          setAccessError("You don’t have access to this member’s workspace.");
+          return;
+        }
         const remembered = state.authSession?.provider === "connected" && state.authSession.userId === session.user.id ? state.workspace.code : null;
-        const selected = workspaces.find((item) => item.code === requested)
+        const selected = requestedMembership
           ?? workspaces.find((item) => item.code === remembered) ?? workspaces[0];
         const membership = { provider: "connected" as const, userId: session.user.id, email: session.user.email,
           administrator: session.user.name, role: selected.role, workspaces };
@@ -122,7 +130,7 @@ export function App({ requiredLevel, staffRoute = false, staffWorkflow }: {
     window.addEventListener("pageshow", checkOnReturn);
     void verifyAccess();
     return () => { active = false; window.removeEventListener("pageshow", checkOnReturn); };
-  }, [hydrated]);
+  }, [hydrated, memberRoute?.workspace]);
 
   useEffect(() => {
     if (connectedWorkspaceEnabled || !hydrated) return;
@@ -159,8 +167,8 @@ export function App({ requiredLevel, staffRoute = false, staffWorkflow }: {
   }, [accent]);
 
   useEffect(() => {
-    setWelcomeOpen(Boolean(hydrated && authSession && !staffRoute && hasWorkspaceWelcome(workspace.code)));
-  }, [authSession, hydrated, staffRoute, workspace.code]);
+    setWelcomeOpen(Boolean(hydrated && authSession && !staffRoute && !memberRoute && hasWorkspaceWelcome(workspace.code)));
+  }, [authSession, hydrated, staffRoute, memberRoute, workspace.code]);
 
   const accessReady = hydrated && authSession && (connectedWorkspaceEnabled
     ? verifiedUser === authSession.userId && authSession.provider === "connected" && authSession.workspaces.some((item) => item.code === workspace.code)
@@ -212,6 +220,7 @@ export function App({ requiredLevel, staffRoute = false, staffWorkflow }: {
           {activePage === "Overview" ? <Overview onCreate={() => setCreateOpen(true)} />
             : activePage === "Settings" ? <WorkspaceSettings key={workspace.code} />
             : connectedWorkspaceEnabled && activePage === "Organisation" ? <ConnectedOrganisation key={workspace.code} workspace={workspace} />
+            : connectedWorkspaceEnabled && activePage === "People" ? <ConnectedMembership key={memberRoute?.member ?? workspace.code} workspace={workspace} memberId={memberRoute?.member} />
             : <ModulePage key={`${activePage}-${workspace.code}-${staffWorkflow ?? ""}`} page={activePage} staffWorkflow={staffWorkflow} connectedRecords={connectedWorkspaceEnabled} />}
         </main>
       </div>

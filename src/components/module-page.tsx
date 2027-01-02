@@ -17,6 +17,7 @@ import { AssetPhotoButton, AssetPhotoField } from "./asset-photo";
 import { storeAssetPhoto } from "@/lib/asset-photos";
 import { StaffCategories, staffActions } from "./staff-categories";
 import { StaffAppointmentDialog, type SaveStaffAppointment } from "./staff-roster";
+import { LinkedStaffDialog } from "./linked-staff-dialog";
 import { appointmentPersonId, staffPersonKey, staffRoster } from "@/lib/staff-roster";
 
 import { approveConnectedRecord, createConnectedRecord, readConnectedRecords, updateConnectedAppointment, type ConnectedRecordsResult } from "@/lib/connected-records";
@@ -171,6 +172,7 @@ export function ModulePage({ page, staffWorkflow, connectedRecords = false }: { 
   const organisationReady = !cloudOrganisation || Boolean(remote && !remote.error);
   const mainBranchAssets = assets && isRootWorkspace(workspace);
   const staffCategory = staffWorkflow ? workflows.find((workflow) => workflow.id === staffWorkflow) : undefined;
+  const linkedStaff = connectedRecords && staffCategory && ["ordination", "leave", "appointments", "discipline", "retirement"].includes(staffCategory.id);
   const addWorkflows = staffCategory
     ? [staffCategory]
     : mainBranchAssets ? workflows.filter((workflow) => workflow.id !== "inventory") : workflows;
@@ -188,7 +190,8 @@ export function ModulePage({ page, staffWorkflow, connectedRecords = false }: { 
   const staffAppointments = staffCategory?.id === "appointments";
   const searchTerm = query.trim().toLowerCase();
   const visiblePeople = directory.filter((person) =>
-    [person.title, person.reference, person.unit, person.detail].some((field) => field.toLowerCase().includes(searchTerm))
+    (!connectedRecords || staffCategory?.id !== "ordination" || person.workflow === "ordination") &&
+    [person.title, person.reference, person.unit, person.detail, person.fields?.Member ?? ""].some((field) => field.toLowerCase().includes(searchTerm))
   );
   const appointments = staffAppointments ? pageRecords.filter((record) => record.workflow === "appointments") : [];
   const staffSourcePage = staffCategory?.id === "staff" || staffCategory?.id === "ordination";
@@ -333,7 +336,7 @@ export function ModulePage({ page, staffWorkflow, connectedRecords = false }: { 
     </div>;
   }
 
-  const createAction = !staffAppointments && (!(staff || connectedRecords) || canCreate) && <Button disabled={!canCreate} onClick={() => setCreateOpen(true)}>
+  const createAction = (!staffAppointments || linkedStaff) && (!(staff || connectedRecords) || canCreate) && <Button disabled={!canCreate} onClick={() => setCreateOpen(true)}>
     <Plus className="size-4" />{staffCategory ? staffActions[staffCategory.id] ?? "Add record" : activeWorkflow === "hq" ? "Add main branch profile" : activeWorkflow === "units" ? "Add church unit" : page === "People" && activeWorkflow !== "members" ? "Add record" : connectedRecords && page === "Documents" ? "Add record" : copy.action}
   </Button>;
 
@@ -394,7 +397,7 @@ export function ModulePage({ page, staffWorkflow, connectedRecords = false }: { 
         emptyDetail={canCreate && !query.trim() && !(cloudRecords && !savedRecords) ? "Add someone in Staff registry or Ordination." : undefined}
       />}
       {(!staff || showStaffCategoryRecords) && <>
-        {staff && <h3 className="border-t border-[#eef1ee] px-5 py-3 text-sm font-semibold">{staffAppointments ? "Unlinked appointments" : `${staffCategory?.label} records`}</h3>}
+        {staff && <h3 className="border-t border-[#eef1ee] px-5 py-3 text-sm font-semibold">{staffAppointments ? connectedRecords ? "Appointment records" : "Unlinked appointments" : `${staffCategory?.label} records`}</h3>}
         <RecordList records={displayedCategoryRecords}
           emptyTitle={connectedRecords ? query.trim() ? "No matching records" : "No records in this workflow yet" : undefined}
           emptyDetail={connectedRecords && canCreate && !query.trim() ? "Add a record to get started." : undefined}
@@ -411,7 +414,10 @@ export function ModulePage({ page, staffWorkflow, connectedRecords = false }: { 
       appointments={appointments.filter((record) => appointmentPersonId(record) === appointmentPerson.id)}
       canEdit={canCreate} busy={cloudRecords && !savedRecords} onSave={saveAppointment} onClose={closePerson}
     />}
-    {createOpen && canCreate && <RecordDialog key={initialAddWorkflow} open={createOpen} onOpenChange={setCreateOpen} page={page} workspace={workspace.name} workspaceCode={workspace.code} workflows={staff || !detail ? addWorkflows : addWorkflows.filter(({ id }) => id === detail.id)} initialWorkflow={initialAddWorkflow} connectedRecords={connectedRecords} hierarchyLevels={hierarchyLevels} unitRecords={unitRecords} onSave={async (record, assetDraft) => {
+    {createOpen && canCreate && linkedStaff && <LinkedStaffDialog workflow={staffCategory.id} workspace={workspace.code}
+      appointments={pageRecords.filter(({ workflow }) => workflow === "appointments")} onClose={() => setCreateOpen(false)}
+      onSave={async (record) => { storeConnectedRecord(await createConnectedRecord(workspace.code, page, record)); setQuery(""); }} />}
+    {createOpen && canCreate && !linkedStaff && <RecordDialog key={initialAddWorkflow} open={createOpen} onOpenChange={setCreateOpen} page={page} workspace={workspace.name} workspaceCode={workspace.code} workflows={staff || !detail ? addWorkflows : addWorkflows.filter(({ id }) => id === detail.id)} initialWorkflow={initialAddWorkflow} connectedRecords={connectedRecords} hierarchyLevels={hierarchyLevels} unitRecords={unitRecords} onSave={async (record, assetDraft) => {
       if (connectedRecords) {
         const created = await createConnectedRecord(workspace.code, page, record);
         storeConnectedRecord(created);
@@ -598,6 +604,10 @@ function RecordList({ records, onApprove, onDownload, onOpen, recordMetadata = (
     </button>
   ) : <strong className="block truncate text-sm text-[#26352d]">{record.title}</strong>;
 
+  const memberLink = (record: ModuleRecord) => record.memberId && record.workspaceCode && <Link
+    to="/people/$workspace/members/$member" params={{ workspace: record.workspaceCode, member: record.memberId }}
+    className="block text-xs font-semibold text-[var(--brand)] hover:underline">{record.fields?.Member || "Member profile"}</Link>;
+
   const actions = (record: ModuleRecord) => <div className="flex items-center justify-end gap-1">
     <AssetPhotoButton record={record} />
     {onDownload && <button type="button" onClick={() => onDownload(record)} aria-label={`Download ${record.reference} PDF`} className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-bold text-[var(--brand)] hover:bg-[var(--brand-soft)]"><FileDown aria-hidden className="size-3.5" />PDF</button>}
@@ -612,6 +622,7 @@ function RecordList({ records, onApprove, onDownload, onOpen, recordMetadata = (
           <div className="min-w-0">
             <div className="font-mono text-[10px] text-[#65736b]">{record.reference}</div>
             <div className="mt-1">{title(record)}</div>
+            {memberLink(record)}
             {record.detail && <p className="mt-0.5 truncate text-xs text-[#65736b]">{record.detail}</p>}
           </div>
           {metadata && <StatusBadge status={metadata.status} />}
@@ -636,7 +647,7 @@ function RecordList({ records, onApprove, onDownload, onOpen, recordMetadata = (
             <td className="px-5 py-4">
               <div className="flex items-center gap-3">
                 <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]">{record.attachment?.endsWith(".mp3") ? <FileAudio aria-hidden className="size-4" /> : <FileText aria-hidden className="size-4" />}</span>
-                <div className="min-w-0">{title(record)}{record.detail && <span className="mt-0.5 block max-w-[340px] truncate text-xs text-[#65736b]">{record.detail}</span>}</div>
+                <div className="min-w-0">{title(record)}{memberLink(record)}{record.detail && <span className="mt-0.5 block max-w-[340px] truncate text-xs text-[#65736b]">{record.detail}</span>}</div>
               </div>
             </td>
             <td className="px-5 py-4 font-mono text-xs text-[#65736b]">{record.reference}</td>

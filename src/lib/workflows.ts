@@ -21,6 +21,9 @@ export interface ModuleRecord {
   date: string;
   detail: string;
   fields?: Record<string, string>;
+  memberId?: string;
+  departmentId?: string;
+  appointmentId?: string;
   attachment?: string;
   createdAt: string;
 }

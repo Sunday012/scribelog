@@ -2,7 +2,7 @@ import { approveConnectedPerson, createConnectedPerson, readConnectedPeople } fr
 import { invitationApi } from "./invitation-api";
 import type { AuditEntry, ModuleRecord } from "./workflows";
 
-type RecordInput = Pick<ModuleRecord, "workflow" | "title" | "status" | "date" | "detail">;
+type RecordInput = Pick<ModuleRecord, "workflow" | "title" | "status" | "date" | "detail" | "memberId" | "appointmentId">;
 export type ConnectedRecordsResult = { records: ModuleRecord[]; truncated: boolean; entries?: AuditEntry[]; workflows?: string[] };
 
 const workspaceRoute = (workspace: string) => `/api/workspaces/${encodeURIComponent(workspace)}`;
@@ -18,11 +18,11 @@ export async function readConnectedRecords(workspace: string, page: string): Pro
   return invitationApi<ConnectedRecordsResult>(recordsRoute(workspace, page));
 }
 
-export async function createConnectedRecord(workspace: string, page: string, { workflow, title, status, date, detail }: RecordInput, staffPersonId?: string) {
+export async function createConnectedRecord(workspace: string, page: string, { workflow, title, status, date, detail, memberId, appointmentId }: RecordInput, staffPersonId?: string) {
   const input = { workflow, title, status, date, detail };
   if (page === "People") return createConnectedPerson(workspace, input);
   const { record } = await invitationApi<{ record: ModuleRecord }>(recordsRoute(workspace, page), {
-    method: "POST", body: { ...input, staffPersonId },
+    method: "POST", body: { ...input, staffPersonId, memberId, appointmentId },
   });
   return record;
 }

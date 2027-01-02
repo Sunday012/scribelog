@@ -19,6 +19,7 @@ import { Route as WorkspaceInvitationsRouteImport } from './routes/workspace-inv
 import { Route as StaffIndexRouteImport } from './routes/staff.index'
 import { Route as StaffWorkflowRouteImport } from './routes/staff.$workflow'
 import { Route as WorkspaceLevelRouteImport } from './routes/workspace.$level'
+import { Route as PeopleWorkspaceMembersMemberRouteImport } from './routes/people.$workspace.members.$member'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -70,6 +71,12 @@ const WorkspaceLevelRoute = WorkspaceLevelRouteImport.update({
   path: '/workspace/$level',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PeopleWorkspaceMembersMemberRoute =
+  PeopleWorkspaceMembersMemberRouteImport.update({
+    id: '/people/$workspace/members/$member',
+    path: '/people/$workspace/members/$member',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -82,6 +89,7 @@ export interface FileRoutesByFullPath {
   '/staff/$workflow': typeof StaffWorkflowRoute
   '/workspace/$level': typeof WorkspaceLevelRoute
   '/staff/': typeof StaffIndexRoute
+  '/people/$workspace/members/$member': typeof PeopleWorkspaceMembersMemberRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -94,6 +102,7 @@ export interface FileRoutesByTo {
   '/staff/$workflow': typeof StaffWorkflowRoute
   '/workspace/$level': typeof WorkspaceLevelRoute
   '/staff': typeof StaffIndexRoute
+  '/people/$workspace/members/$member': typeof PeopleWorkspaceMembersMemberRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -107,6 +116,7 @@ export interface FileRoutesById {
   '/staff/$workflow': typeof StaffWorkflowRoute
   '/workspace/$level': typeof WorkspaceLevelRoute
   '/staff/': typeof StaffIndexRoute
+  '/people/$workspace/members/$member': typeof PeopleWorkspaceMembersMemberRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -121,6 +131,7 @@ export interface FileRouteTypes {
     | '/staff/$workflow'
     | '/workspace/$level'
     | '/staff/'
+    | '/people/$workspace/members/$member'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -133,6 +144,7 @@ export interface FileRouteTypes {
     | '/staff/$workflow'
     | '/workspace/$level'
     | '/staff'
+    | '/people/$workspace/members/$member'
   id:
     | '__root__'
     | '/'
@@ -145,6 +157,7 @@ export interface FileRouteTypes {
     | '/staff/$workflow'
     | '/workspace/$level'
     | '/staff/'
+    | '/people/$workspace/members/$member'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -158,6 +171,7 @@ export interface RootRouteChildren {
   StaffWorkflowRoute: typeof StaffWorkflowRoute
   WorkspaceLevelRoute: typeof WorkspaceLevelRoute
   StaffIndexRoute: typeof StaffIndexRoute
+  PeopleWorkspaceMembersMemberRoute: typeof PeopleWorkspaceMembersMemberRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -232,6 +246,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkspaceLevelRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/people/$workspace/members/$member': {
+      id: '/people/$workspace/members/$member'
+      path: '/people/$workspace/members/$member'
+      fullPath: '/people/$workspace/members/$member'
+      preLoaderRoute: typeof PeopleWorkspaceMembersMemberRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -246,6 +267,7 @@ const rootRouteChildren: RootRouteChildren = {
   StaffWorkflowRoute: StaffWorkflowRoute,
   WorkspaceLevelRoute: WorkspaceLevelRoute,
   StaffIndexRoute: StaffIndexRoute,
+  PeopleWorkspaceMembersMemberRoute: PeopleWorkspaceMembersMemberRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
